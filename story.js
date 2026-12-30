@@ -434,7 +434,7 @@ const hallScenes = {
         circle(SKIN, 169 + ring, 131, 2.6);
         limb(LOOKS[0].shirt, 4, 153, 126, 167 + ring, 131);
       });
-      if (sceneAge() > 0.8) bubble("큰일이에요! 법원이 위험해요!", 200, 82);
+      if (sceneAge() > 0.8) bubble("큰일이에요! 우리 대학이 위험해요!", 200, 82);
     },
   ],
   fail: [
@@ -499,7 +499,7 @@ function drawTeamBeside(time, y) {
   });
 }
 
-// ===== 2스테이지: 법원에 먹구름이 끼고, 전국의 학생들이 버스를 타고 옵니다 =====
+// ===== 2스테이지: 대학에 먹구름이 끼고, 전국의 학생들이 버스를 타고 옵니다 =====
 // cover는 먹구름이 덮은 정도(0~1)입니다.
 function drawClouds(time, cover) {
   if (!cover) return;
@@ -569,7 +569,14 @@ function drawPapers(time, x, y, amount) {
   }
 }
 
-const courtScenes = {
+// 학생들이 지키려는 대학 이사장
+function drawChairman(x, y, options) {
+  drawCharacter(x, y, { hair: "#d9d4e6", shirt: "#5b7f73", style: 0 }, options);
+  poly("#fffaf0", [[x - 3.6, y - 18.5], [x + 3.6, y - 18.5], [x, y - 11]]);
+  for (const side of [-1, 1]) poly("#e8485a", [[x, y - 16.5], [x + side * 4, y - 18.8], [x + side * 4, y - 14.2]]); // 나비넥타이
+}
+
+const campusScenes = {
   opening: [
     (time) => {
       drawSky(time);
@@ -580,7 +587,7 @@ const courtScenes = {
       drawCharacter(x, 142 - (come < 1 ? Math.abs(Math.sin(time * 12)) * 4 : 0), LOOKS[6], { time, step: come < 1 ? Math.sin(time * 14) * 2.4 : 0, arms: "hold", mouth: 2 });
       drawEnvelope(x - 12, 126);
       if (come === 1) {
-        bubble("법원을 지켜 주세요!", 200, 100);
+        bubble("우리 대학을 지켜 주세요!", 200, 100);
         for (const place of [62, 96, 134]) label("!", place, 98, 16, "#ff7d92", "#3a3044");
       }
     },
@@ -596,14 +603,16 @@ const courtScenes = {
       drawClouds(time, 1);
       const come = storyPart(0.1, 1);
       drawFoeCar(244 + (1 - come) * 180, 130, time, come === 1);
-      // 기둥에 붙인 종이
+      drawChairman(56, 144, { time, mouth: come === 1 ? 1.5 : 0 });
+      if (come === 1) circle("#a8dcff", 67, 112 + (time % 1) * 8, 1.8); // 식은땀
+      // 본관 벽에 붙인 종이
       const stick = storyPart(1.2, 1.5);
       if (stick) {
         pen.save();
         pen.translate(118, 74);
         pen.rotate(-0.06);
         round("#fffaf0", -26 * stick, -19 * stick, 52 * stick, 38 * stick, 4);
-        label("대법원장", 0, -3, 10 * stick, "#3a3044");
+        label("이사장", 0, -3, 10 * stick, "#3a3044");
         label("물러나라", 0, 11, 11 * stick, "#54487e");
         pen.restore();
       }
@@ -646,7 +655,7 @@ const courtScenes = {
       const clear = storyPart(0.2, 2);
       drawDaybreak(time, clear);
       drawClouds(time, 1 - clear);
-      drawSunbeams(time, 160, 14, clear);
+      drawSunbeams(time, 262, 24, clear);
       drawTeam(time, 134, 40, 5 * clear);
       drawStoryCrowd(time, { top: 164, jump: 4 });
     },
@@ -661,7 +670,8 @@ const courtScenes = {
     },
     (time) => {
       drawSky(time, true);
-      drawSunbeams(time, 160, 14, 1);
+      drawSunbeams(time, 262, 24, 1);
+      drawChairman(160, 101, { time, arms: "up", mouth: 2 });
       drawTeam(time, 134, 42, 6);
       drawStoryCrowd(time, { top: 162, jump: 7 });
       drawConfetti(time, storyPart(0.4, 1.4));
@@ -679,7 +689,7 @@ const courtScenes = {
       for (let i = 0; i < 4; i++) round("#d5cbd9", -48, -30 + i * 11, 96 - (i % 2) * 20, 4, 2);
       label("지시한 사람", 0, 28, 11, "#7a6f8a");
       const reveal = storyPart(1.1, 1.5);
-      if (reveal) label("대통령", 0, 52, 24 * reveal, "#e8485a");
+      if (reveal) label("지도자", 0, 52, 24 * reveal, "#e8485a");
       pen.restore();
       if (reveal) for (const x of [44, 276]) label("?!", x, 92, 26, "#ffd98a", "#3a3044");
     },
@@ -759,7 +769,7 @@ function drawBigScreen(title, text, color) {
   label(text, 160, 76, 14, "#fffaf0");
   for (const x of [96, 220]) limb("#2b2636", 5, x, 94, x, 112);
 }
-// 대통령이 있는 건물의 창문. close는 커튼을 친 정도(0~1)입니다. 사람은 그림자로만 나옵니다.
+// 지도자가 있는 건물의 창문. close는 커튼을 친 정도(0~1)입니다. 사람은 그림자로만 나옵니다.
 function drawPalaceWindow(time, close, bright) {
   rect("#4a4478", 0, 0, 320, 180);
   for (let row = 0; row < 8; row++) {
@@ -872,7 +882,7 @@ const cityScenes = {
     (time) => {
       drawSky(time);
       const hit = storyPart(0.4, 0.55);
-      drawBigScreen(hit === 1 ? "가결!" : "투표 결과는...", hit === 1 ? "대통령 탄핵안" : "두근두근", hit === 1 ? "#5cb987" : "#5f5299");
+      drawBigScreen(hit === 1 ? "가결!" : "투표 결과는...", hit === 1 ? "지도자 탄핵안" : "두근두근", hit === 1 ? "#5cb987" : "#5f5299");
       drawTeam(time, 142, 44, hit === 1 ? 7 : 0);
       drawStoryCrowd(time, { top: 168, rows: 2, jump: hit === 1 ? 8 : 0, candle: true });
     },
@@ -949,7 +959,7 @@ const cityScenes = {
 };
 
 const STORY_SCENES = {
-  opening: [hallScenes.opening, courtScenes.opening, cityScenes.opening],
-  clear: [hallScenes.clear, courtScenes.clear, cityScenes.clear],
-  fail: [hallScenes.fail, courtScenes.fail, cityScenes.fail],
+  opening: [hallScenes.opening, campusScenes.opening, cityScenes.opening],
+  clear: [hallScenes.clear, campusScenes.clear, cityScenes.clear],
+  fail: [hallScenes.fail, campusScenes.fail, cityScenes.fail],
 };
