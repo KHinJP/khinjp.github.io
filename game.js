@@ -117,7 +117,7 @@ for (const item of about.querySelectorAll("[data-look], [data-foe]")) item.prepe
 function showScreen(name) {
   currentScreen = name;
   for (const [key, element] of Object.entries(screens)) element.hidden = key !== name;
-  about.hidden = name !== "title";
+  about.hidden = name !== "title" || Boolean(store);
   if (name === "title") {
     const best = readStorage(BEST_KEY);
     setText("best", best?.grade ? `최고 기록: ${best.difficulty ? `${best.difficulty} ` : ""}${best.grade}등급, 모인 사람 ${toPeople(best.people)}명` : "");
@@ -165,6 +165,7 @@ const actions = {
   partner() { if (setupPoints() === 0) showScreen("partner"); },
   back() { showScreen("setup"); },
   quit() {
+    if (store) return store.quit();
     // 직접 연 탭은 브라우저가 닫기를 막으므로 종료 화면도 함께 보여 줍니다.
     showScreen("quit");
     window.close();
@@ -416,7 +417,7 @@ function showFail() {
     text: `${stageResult()}\n아쉽지만 ${josa(stageInfo().name, "이", "가")} 무산되었습니다.`,
     stacked: true,
     buttons: [
-      { label: `${run.stage}스테이지 다시 도전하기`, run: retryStage },
+      { label: `${run.stage}스테이지 다시 도전하기`, keep: true, run: () => showAd(() => closeDialog(retryStage)) },
       { label: "시작 화면으로", run: leaveGame },
     ],
   });
@@ -430,10 +431,11 @@ function showClear() {
     text: `${info.win}\n${stageResult()}`,
     buttons: [{
       label: last ? "결과 보기" : "다음 이야기로",
+      keep: true,
       run() {
         run.rates.push(run.people / info.quorum);
-        if (last) showEnding();
-        else startStage();
+        if (last) closeDialog(showEnding);
+        else showAd(() => closeDialog(startStage));
       },
     }],
   });
@@ -529,13 +531,21 @@ function pressPad() {
   if (trouble) tapTrouble(0, 0);
 }
 
+// Esc와 휴대폰의 뒤로 가기. 할 일이 없으면 false를 돌려주고, 그러면 원스토어가 종료할지 묻습니다.
+function goBack() {
+  if (dialog.open) {
+    if (!dialogSpec?.cancel) return false;
+    closeDialog(dialogSpec.cancel);
+  } else if (currentScreen === "title") return false;
+  else if (currentScreen === "partner") actions.back();
+  else actions.title();
+  return true;
+}
+
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     event.preventDefault();
-    if (dialog.open) {
-      if (dialogSpec?.cancel) closeDialog(dialogSpec.cancel);
-    } else if (currentScreen === "partner") actions.back();
-    else if (currentScreen !== "title") actions.title();
+    goBack();
     return;
   }
   // 소개를 읽는 동안에는 키를 브라우저에 맡깁니다. 골라 둔 시작 버튼이 눌리거나 화면이 위로 튀지 않게 풀어 둡니다.
@@ -689,7 +699,9 @@ function frame(now) {
   // 다른 탭에 다녀와도 한꺼번에 시간이 흐르지 않도록 제한합니다.
   const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
   lastTime = now;
-  if (currentScreen === "game") {
+  if (storePaused) {
+    // 광고가 나오거나 앱을 내린 동안에는 멈춥니다.
+  } else if (currentScreen === "game") {
     updateGame(dt);
     if (!paused && !dialog.open) sceneTime += dt;
     drawGame(sceneTime);

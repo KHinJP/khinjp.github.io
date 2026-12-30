@@ -14,6 +14,8 @@
 
 body {
   margin: 0;
+  /* 원스토어 앱에서 휴대폰의 상태 표시줄 등에 가려지는 폭 (store.js) */
+  padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
   background: var(--night);
   color: var(--cloth);
   font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
@@ -37,7 +39,7 @@ h1, h2 {
   overflow-x: clip; /* 현수막 밧줄이 화면 폭을 늘리지 않게 자름 */
   position: relative;
   min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px));
   display: flex;
   flex-direction: column;
   align-items: center;

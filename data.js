@@ -4,6 +4,8 @@
 const GAME_URL = "https://khinjp.github.io/"; // 결과를 공유할 때 함께 보내는 주소
 
 const SETTINGS = {
+  adPlacement: "", // 원스토어 전면 광고 ID. ONEconsole에서 발급받아 넣습니다. 비어 있으면 광고가 나오지 않습니다.
+
   // 시간. 저녁 8시에 시작해 0시에 끝납니다.
   startHour: 20,
   stageMinutes: 240,    // 한 스테이지의 길이 (게임 속 분)

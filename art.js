@@ -172,9 +172,9 @@ function drawCharacter(x, y, look, options = {}) {
     round("#2f2842", x - 12, head - 31.5, 24, 2.8, 1.4);
   }
   if (options.headband) {
-    round("#fffaf0", x - 9.6, head - 32.4, 19.2, 3.6, 1.6);
-    circle("#e8485a", x, head - 30.6, 1.5);
-    limb("#fffaf0", 1.8, x + 9.6, head - 30.6, x + 14, head - 29 + Math.sin(time * 6) * 1.4);
+    round("#e8485a", x - 9.6, head - 32.4, 19.2, 3.6, 1.6);
+    for (const side of [-3, 0, 3]) round("#fffaf0", x + side - 0.9, head - 31.5, 1.8, 1.8, 0.4); // 머리띠에 쓴 글씨
+    limb("#e8485a", 1.8, x + 9.6, head - 30.6, x + 14, head - 29 + Math.sin(time * 6) * 1.4);
   }
   if (arms === "mega") {
     limb(look.shirt, 4, x + 6, y - 15, x + 10, y - 18);

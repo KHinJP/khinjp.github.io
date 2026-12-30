@@ -13,7 +13,7 @@ const lastPlayed = {};
 // 브라우저는 사용자가 누르기 전에는 소리를 막으므로, 누를 때마다 켜져 있는지 확인합니다.
 function wakeSound() {
   const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context || muted) return;
+  if (!Context || muted || storePaused) return;
   try {
     if (!audio) {
       audio = new Context();
@@ -33,12 +33,15 @@ function wakeSound() {
 for (const type of ["pointerdown", "pointerup", "keydown"]) document.addEventListener(type, wakeSound, true);
 
 function toggleSound() {
-  muted = !muted;
+  applyMute(!muted);
   writeStorage(MUTE_KEY, muted || null);
-  if (speaker) speaker.gain.value = muted ? 0 : SOUND_VOLUME;
-  renderSoundButtons();
   wakeSound();
   playSound("done");
+}
+function applyMute(value) {
+  muted = value;
+  if (speaker) speaker.gain.value = muted ? 0 : SOUND_VOLUME;
+  renderSoundButtons();
 }
 function renderSoundButtons() {
   for (const button of document.querySelectorAll('[data-action="sound"]')) {
@@ -133,7 +136,7 @@ const SOUNDS = {
 };
 
 function playSound(name) {
-  if (muted || audio?.state !== "running") return;
+  if (muted || storePaused || audio?.state !== "running") return;
   if (audio.currentTime - (lastPlayed[name] ?? -1) < SOUND_GAP) return;
   lastPlayed[name] = audio.currentTime;
   SOUNDS[name]();
