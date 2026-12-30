@@ -77,7 +77,8 @@ h1, h2 {
 .banner::after { left: 100%; transform-origin: left; transform: rotate(-5deg); }
 
 h1 { font-size: 1em; line-height: 1.15; }
-h1 span { display: inline-block; color: var(--red); }
+h1 span { color: var(--red); }
+h1 small { display: block; font-size: 0.5em; line-height: 1.5; }
 
 .menu {
   display: grid;

@@ -463,7 +463,7 @@ function showEnding() {
 
 // 휴대폰에서는 공유 창을 열고, 쓸 수 없으면 글을 복사합니다.
 async function shareResult(button, level, grade, total) {
-  const text = `[탄핵규탄 학생총회]\n난이도 ${level}, 최종 등급 ${grade}\n모인 사람 ${toPeople(total)}명! 당신도 단상에 올라 보세요.`;
+  const text = `[0시의 시위: 100만 촛불 모으기]\n난이도 ${level}, 최종 등급 ${grade}\n모인 사람 ${toPeople(total)}명! 당신도 단상에 올라 보세요.`;
   if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
     try {
       await navigator.share({ text, url: GAME_URL });
