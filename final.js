@@ -6,25 +6,25 @@
 // 배열은 단계의 순서입니다. 시간은 모두 실제 초이고, 순발력 스킬이 있으면 더 여유로워집니다.
 const FINAL = {
   phases: 3,
-  seconds: 24,             // duel과 guard의 길이. 세 단계로 똑같이 나눕니다.
+  seconds: 21.6,           // duel과 guard의 길이. 세 단계로 똑같이 나눕니다.
   banner: 1.4,             // "2단계!"를 보여 주는 시간
   echo: {
     rounds: [0, 1, 2, 2],  // 외치는 구호마다의 단계. 마지막 단계만 두 번 외칩니다.
     length: [4, 5, 5],     // 구호의 길이
-    beat: [0.58, 0.52, 0.46], // 위원장이 한 마디를 외치는 시간
+    beat: [0.5, 0.45, 0.4], // 위원장이 한 마디를 외치는 시간
     answer: [1, 0.9, 0.8], // 한 마디를 따라 외칠 때까지 기다려 주는 시간
-    rest: 0.9,             // 맞았는지 보여 주는 시간
+    rest: 0.65,            // 맞았는지 보여 주는 시간
     hit: 10,               // 똑같이 외쳤을 때 미는 힘
     miss: 26,              // 틀렸을 때 밀리는 힘
   },
   guard: {
-    cycle: 4,              // 바람이 불고 숨을 고르는 한 번의 길이
-    gap: 1.3,              // 그 가운데 상대가 숨을 고르는 시간. 이때만 함성이 통하고, 밀리지 않습니다.
+    cycle: 3.6,            // 바람이 불고 숨을 고르는 한 번의 길이
+    gap: 1.2,              // 그 가운데 상대가 숨을 고르는 시간. 이때만 함성이 통하고, 밀리지 않습니다.
     out: [0.85, 0.68, 0.55], // 촛불이 하나씩 꺼지는 간격
-    push: [1.4, 1.8, 2.2], // 바람이 불 때 1초에 미는 힘
-    cold: 1.4,             // 꺼진 촛불 하나마다 1초에 더 밀리는 힘
+    push: [1.26, 1.62, 1.98], // 바람이 불 때 1초에 미는 힘
+    cold: 1.26,            // 꺼진 촛불 하나마다 1초에 더 밀리는 힘
     hit: 4,                // 함성을 지를 때 켜진 촛불 하나마다 미는 힘
-    miss: 4,               // 바람이 불 때 외치면 밀리는 힘
+    miss: 3.6,             // 바람이 불 때 외치면 밀리는 힘
   },
 };
 const WORDS = [
@@ -101,7 +101,7 @@ function nextEcho() {
     const word = randomInt(0, WORDS.length - 1);
     if (word !== order.at(-1) || word !== order.at(-2)) order.push(word); // 같은 마디는 두 번까지만 이어집니다.
   }
-  const lead = trouble.banner ? 1 : 0.5;
+  const lead = trouble.banner ? 1 : 0.3;
   Object.assign(echo, { step: "listen", order, said: 0, lit: -1, good: null, left: lead + order.length * rule.beat[trouble.phase] * reflexRate() });
 }
 function finishEcho(good) {

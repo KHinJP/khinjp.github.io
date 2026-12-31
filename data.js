@@ -42,10 +42,11 @@ const SETTINGS = {
   fundsPerMinute: 0.45, // 기본 모금액. 정족수만큼 모였을 때 1분에 모이는 돈
   fundsPeople: [0.45, 1], // 기본 모금액을 계산할 때 인원 비율(인원 ÷ 정족수)의 한계
   fundsPerTap: 0.1,     // 터치 추가 모금액. 위원장의 세 능력이 모두 par일 때 한 번에 받는 돈
+  fundsTapRange: [0.768, 1.206], // 터치 추가 모금액에 두드릴 때마다 곱하는 값의 범위. 100원 밑은 버립니다.
 
   // 사기
-  moralePerMinute: 0.12, // 저절로 깎이는 사기
-  moralePerJob: 0.12,    // 활동 하나마다 더 깎이는 사기
+  moralePerMinute: 0.15, // 저절로 깎이는 사기
+  moralePerJob: 0.15,    // 활동 하나마다 더 깎이는 사기
   moraleUnity: [0.65, 1.25], // 모두의 결속이 높거나 낮을 때 사기가 깎이는 빠르기의 한계
   moraleMinRate: 0.55,   // 사기가 바닥일 때의 효과
   moraleMaxRate: 1.15,   // 사기가 가득할 때의 효과
@@ -87,9 +88,9 @@ const SKILL_MAX = 3;
 // points: 처음에 받는 스킬 포인트, people: 사람이 모이는 정도, gap: 방해가 찾아오는 간격의 배율
 // foe: 0시의 결전에서 상대가 미는 힘의 배율, words: 외울 구호의 길이에 더하는 값
 const DIFFICULTIES = {
-  easy: { name: "쉬움", points: 12, people: 1.2, gap: 1.3, foe: 0.75, words: -1, text: "사람이 잘 모이고 방해가 뜸합니다." },
-  normal: { name: "보통", points: 8, people: 1, gap: 1, foe: 1, words: 0, text: "알맞게 모이고 알맞게 방해합니다.", default: true },
-  hard: { name: "어려움", points: 4, people: 0.72, gap: 0.7, foe: 1.1, words: 0, text: "사람이 더디게 모이고 방해가 잦습니다." },
+  easy: { name: "쉬움", points: 12, people: 1.14, gap: 1.3, foe: 0.75, words: -1, text: "사람이 잘 모이고 방해가 뜸합니다." },
+  normal: { name: "보통", points: 8, people: 0.95, gap: 1, foe: 1, words: 0, text: "알맞게 모이고 알맞게 방해합니다.", default: true },
+  hard: { name: "어려움", points: 4, people: 0.684, gap: 0.7, foe: 1.1, words: 0, text: "사람이 더디게 모이고 방해가 잦습니다." },
 };
 const SKILLS = {
   promo: { name: "홍보 감각", value: 10, text: "생중계와 함성 효과 +{value}%" },

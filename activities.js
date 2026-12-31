@@ -146,7 +146,9 @@ function fundsPerMinute() {
 }
 function fundsPerTap() {
   const leader = run.members[0];
-  return SETTINGS.fundsPerTap * (leader.promo + leader.logic + leader.unity) / (stageInfo().par * 3) * fundsRate();
+  const [low, high] = SETTINGS.fundsTapRange;
+  const amount = SETTINGS.fundsPerTap * (leader.promo + leader.logic + leader.unity) / (stageInfo().par * 3) * fundsRate();
+  return Math.floor(amount * (low + Math.random() * (high - low)) * 100) / 100;
 }
 
 function workJobs(minutes) {
