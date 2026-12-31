@@ -59,6 +59,8 @@ function openEvent(id) {
         detail = `모인 인원 -${option.people * 100}%`;
       } else if (option.join) {
         detail = `+${toPeople(peopleFor(option.join))}명`;
+      } else if (option.wish) {
+        detail = `위원장의 능력 하나가 ${option.wish.join("~")} 오름`;
       } else if (option.funds) {
         detail = `+${price(option.funds)}만원`;
       } else {
@@ -76,7 +78,15 @@ function chooseOption(option) {
   if (option.funds) run.funds += price(option.funds);
   if (option.morale) changeMorale(option.morale);
   if (option.cost || option.stat) run.solved += 1;
-  setMessage(option.done);
+  let { done } = option;
+  if (option.wish) {
+    const stat = pick(STATS);
+    const gain = randomInt(...option.wish);
+    run.members[0][stat] += gain;
+    popMember(0, `${STAT_NAMES[stat]} +${gain}`, STAT_COLORS[stat]);
+    done += ` 위원장의 ${josa(STAT_NAMES[stat], "이", "가")} ${gain} 올랐습니다.`;
+  }
+  setMessage(done);
   renderGame();
 }
 

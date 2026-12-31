@@ -181,16 +181,35 @@ function playSound(name) {
 
 // ===== 배경음악 =====
 // 반 박자마다 한 칸씩 나아가며 되풀이합니다. 숫자는 음의 높이(60이 가운데 도)이고, 0은 쉼표입니다.
-const MUSIC_VOLUME = 0.065;
+const MUSIC_VOLUME = 0.075;
 const MUSIC_AHEAD = 0.25; // 끊기지 않게 미리 예약해 두는 시간 (초)
 const SONGS = {
-  // 평소: 밝고 가벼운 행진
+  // 평소: 비장하고 웅장한 행진곡 (다단조). 한 줄이 한 마디, 한 칸이 16분음표입니다
   plaza: {
     lead: [
-      76, 0, 79, 0, 76, 74, 72, 0, 74, 0, 0, 71, 74, 0, 67, 0, 72, 0, 76, 0, 72, 71, 69, 0, 69, 0, 72, 0, 77, 76, 74, 0,
-      76, 0, 79, 0, 81, 79, 76, 0, 74, 0, 79, 0, 74, 0, 71, 0, 72, 0, 69, 0, 65, 69, 72, 0, 74, 0, 0, 0, 0, 0, 0, 0,
+      // 발을 맞춰 걷는 가락
+      67, 0, 0, 67, 72, 0, 0, 0, 72, 0, 0, 74, 75, 0, 0, 0,
+      74, 0, 0, 72, 74, 0, 0, 0, 67, 0, 0, 0, 0, 0, 0, 0,
+      67, 0, 0, 67, 75, 0, 0, 0, 75, 0, 0, 77, 79, 0, 0, 0,
+      77, 0, 0, 75, 74, 0, 0, 0, 77, 0, 0, 0, 0, 0, 0, 0,
+      80, 0, 0, 0, 80, 0, 79, 77, 79, 0, 0, 0, 75, 0, 0, 0,
+      77, 0, 0, 0, 77, 0, 75, 74, 75, 0, 0, 0, 72, 0, 0, 0,
+      72, 0, 0, 74, 75, 0, 0, 77, 79, 0, 0, 0, 74, 0, 0, 0,
+      72, 0, 0, 0, 72, 0, 72, 72, 72, 0, 0, 0, 0, 0, 0, 0,
+      // 넓게 펼쳐지는 가락
+      79, 0, 0, 0, 0, 0, 75, 0, 70, 0, 0, 0, 75, 0, 0, 0,
+      77, 0, 0, 0, 0, 0, 75, 0, 74, 0, 0, 0, 70, 0, 0, 0,
+      72, 0, 0, 0, 0, 0, 74, 0, 75, 0, 0, 0, 79, 0, 0, 0,
+      74, 0, 0, 0, 0, 0, 0, 0, 70, 0, 74, 0, 79, 0, 0, 0,
+      80, 0, 0, 0, 0, 0, 79, 0, 77, 0, 0, 0, 80, 0, 0, 0,
+      79, 0, 0, 0, 0, 0, 77, 0, 75, 0, 0, 0, 79, 0, 0, 0,
+      84, 0, 0, 84, 84, 0, 0, 0, 82, 0, 0, 80, 79, 0, 0, 0,
+      79, 0, 0, 79, 79, 0, 79, 79, 74, 0, 0, 0, 71, 0, 0, 0,
     ],
-    bass: [48, 43, 45, 41, 48, 43, 41, 43], // 여덟 칸마다 하나씩
+    // 여덟 칸마다 하나씩
+    bass: [48, 48, 43, 43, 48, 51, 46, 46, 41, 48, 46, 44, 48, 43, 48, 48, 51, 51, 46, 46, 48, 48, 43, 43, 44, 41, 51, 48, 44, 51, 43, 43],
+    // 화음의 가운데 음. 3은 단조, 4는 장조
+    thirds: [3, 3, 4, 4, 3, 4, 4, 4, 3, 3, 4, 4, 3, 4, 3, 3, 4, 4, 4, 4, 3, 3, 3, 3, 4, 3, 4, 3, 4, 4, 4, 4],
   },
   // 방해와 결전: 낮고 빠른 단조
   tense: {
@@ -198,21 +217,22 @@ const SONGS = {
       69, 0, 0, 72, 0, 0, 71, 0, 69, 0, 0, 64, 0, 0, 0, 0, 65, 0, 0, 69, 0, 0, 72, 0, 71, 0, 0, 68, 0, 0, 0, 0,
     ],
     bass: [45, 45, 41, 40],
+    thirds: [3, 3, 4, 4],
   },
 };
 let music = null; // { song, step, at } 지금 곡과 다음 칸을 울릴 시각
 
 // 지금 어울리는 곡. 없으면 조용히 합니다. drums는 북의 세기, quiet이면 멜로디를 쉽니다.
 function musicMood() {
-  if (currentScreen !== "game") return { song: "plaza", tempo: 84, drums: 0 };
+  if (currentScreen !== "game") return { song: "plaza", tempo: 208, drums: 1 };
   if (paused || story?.kind === "fail" || rally?.state === "count" || trouble?.state === "done") return null;
   if (trouble || rally) {
     // 구호를 소리로 외울 수 있게 그때는 북만 울립니다.
-    return { song: "tense", tempo: 138, drums: 2, quiet: trouble?.type === "echo" };
+    return { song: "tense", tempo: 148, drums: 2, quiet: trouble?.type === "echo" };
   }
-  if (story) return { song: "plaza", tempo: 92, drums: 0 };
+  if (story) return { song: "plaza", tempo: 216, drums: 1 };
   const late = run.minute / SETTINGS.stageMinutes; // 0시가 가까울수록 빨라지고 북이 더해집니다.
-  return { song: "plaza", tempo: 92 + late * 44, drums: late < 0.25 ? 0 : late < 0.65 ? 1 : 2 };
+  return { song: "plaza", tempo: 216 + late * 48, drums: late < 0.6 ? 1 : 2 };
 }
 function updateMusic() {
   const mood = !muted && !musicOff && !storePaused && !document.hidden && audio?.state === "running" ? musicMood() : null;
@@ -229,16 +249,25 @@ function updateMusic() {
     music.at += beat;
   }
 }
-function playStep({ lead, bass }, step, at, beat, { drums, quiet }) {
+function playStep({ lead, bass, thirds }, step, at, beat, { drums, quiet }) {
   const pitch = (note) => 440 * 2 ** ((note - 69) / 12);
   const note = lead[step % lead.length];
   const root = bass[Math.floor(step / 8) % bass.length];
+  const third = thirds[Math.floor(step / 8) % bass.length];
   const part = step % 8;
   if (!quiet) {
-    if (note) tone(pitch(note), at, beat * 1.7, { volume: MUSIC_VOLUME });
-    if (part % 2 === 0) tone(pitch(root + [0, 7, 12, 7][part / 2]), at, beat * 1.5, { type: "sine", volume: MUSIC_VOLUME });
+    if (note) {
+      let hold = 1; // 다음 음이 나올 때까지 이어집니다.
+      while (hold < 8 && !lead[(step + hold) % lead.length]) hold += 1;
+      tone(pitch(note), at, beat * (hold + 0.4), { volume: MUSIC_VOLUME * 0.8 });
+      tone(pitch(note - 12), at, beat * (hold + 0.2), { type: "sawtooth", volume: MUSIC_VOLUME * 0.3 }); // 금관악기 느낌
+    }
+    if (part % 4 === 0) for (const gap of [12, 12 + third, 19]) tone(pitch(root + gap), at, beat * 4, { volume: MUSIC_VOLUME * 0.35 });
+    if (part % 4 === 0) tone(pitch(root), at, beat * 2.5, { volume: MUSIC_VOLUME * 0.9 }); // 박자를 받치는 낮은 음
+    if (part % 4 === 2) tone(pitch(root + (part > 4 ? 7 : 0)), at, beat * 1.5, { volume: MUSIC_VOLUME * 0.6 });
   }
-  if (drums && part % 4 === 0) tone(120, at, 0.16, { type: "sine", volume: MUSIC_VOLUME * 1.6, to: 50 });
+  if (drums && part % 4 === 0) tone(120, at, 0.16, { type: "sine", volume: MUSIC_VOLUME * (part ? 1.6 : 2.6), to: 45 });
+  if (drums && [2, 5, 6, 7].includes(part)) hiss(2500, at, 0.07, { volume: MUSIC_VOLUME * (part % 4 === 2 ? 0.9 : 0.5) }); // 행진하는 작은북
   if (drums > 1 && part % 2 === 1) hiss(6000, at, 0.05, { volume: MUSIC_VOLUME * 0.5 });
 }
 setInterval(updateMusic, 100);

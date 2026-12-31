@@ -85,7 +85,7 @@
     <section>
       <h2>등장인물</h2>
       <ul class="cast">
-        <li data-look="0"><strong>비상대책위원장</strong>단상에서 외치는 주인공. 스킬과 능력을 올릴 수 있습니다.</li>
+        <li data-look="0"><strong>비상대책위원장</strong>단상에서 외치는 주인공. 능력과 스킬을 골라 시작하고, 스테이지를 성공할 때마다 성장합니다.</li>
         <li data-look="3"><strong>사진 동아리장</strong>홍보가 뛰어나 SNS 생중계를 잘합니다.</li>
         <li data-look="2"><strong>철학과 토론왕</strong>논리로 대자보와 자유 발언대를 이끕니다.</li>
         <li data-look="6"><strong>체육과 응원단장</strong>결속이 높아 모금과 공연에 강합니다.</li>
@@ -152,7 +152,21 @@
     <ul id="skill-list" class="skill-list"></ul>
     <div class="skill-footer">
       <button type="button" data-action="title">돌아가기</button>
-      <button type="button" data-action="partner">임원 고르기</button>
+      <button type="button" data-action="stats">능력 나누기</button>
+    </div>
+  </main>
+
+  <!-- 위원장의 능력을 나누는 화면. 처음 시작할 때와 스테이지를 성공했을 때 함께 씁니다 -->
+  <main id="screen-stats" class="screen screen-sub" hidden>
+    <h2 id="stats-title"></h2>
+    <canvas id="stats-scene" width="960" height="420" aria-hidden="true"></canvas>
+    <p id="stats-text"></p>
+    <p>남은 점수 <strong id="stat-points" role="status"></strong>점</p>
+    <ul id="stat-list" class="skill-list"></ul>
+    <div class="skill-footer">
+      <button type="button" data-action="back" id="stats-back">돌아가기</button>
+      <button type="button" data-action="spread" id="stats-spread">골고루 나누기</button>
+      <button type="button" data-action="grown" id="stats-done"></button>
     </div>
   </main>
 
@@ -162,7 +176,7 @@
     <p>처음에 함께할 임원 한 명을 고르세요. 다른 임원은 게임 중에 영입할 수 있습니다.</p>
     <div id="partner-list" class="partner-list"></div>
     <div class="skill-footer">
-      <button type="button" data-action="back">스킬 다시 고르기</button>
+      <button type="button" data-action="back">능력 다시 나누기</button>
     </div>
   </main>
 

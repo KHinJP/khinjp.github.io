@@ -108,6 +108,7 @@ function makeButton(label, detail) {
 const screens = {
   title: document.getElementById("screen-title"),
   setup: document.getElementById("screen-setup"),
+  stats: document.getElementById("screen-stats"),
   partner: document.getElementById("screen-partner"),
   game: document.getElementById("screen-game"),
   quit: document.getElementById("screen-quit"),
@@ -164,8 +165,10 @@ const actions = {
       cancel() {},
     });
   },
-  partner() { if (setupPoints() === 0) showScreen("partner"); },
-  back() { showScreen("setup"); },
+  stats() { if (setupPoints() === 0) openLeaderStats(); },
+  spread: () => spreadStats(),
+  grown() { if (statPoints() === 0) statPlan.next(); },
+  back() { if (currentScreen === "partner") openLeaderStats(); else showScreen("setup"); },
   quit() {
     if (store) return store.quit();
     // 직접 연 탭은 브라우저가 닫기를 막으므로 종료 화면도 함께 보여 줍니다.
@@ -173,7 +176,7 @@ const actions = {
     window.close();
   },
   title() {
-    if (currentScreen !== "game") return leaveGame();
+    if (!run) return leaveGame();
     openDialog({
       title: "나갈까요?",
       text: run.practice ? "연습을 끝내고 시작 화면으로 돌아갑니다." : "진행 중인 게임은 저장되지 않고 사라집니다.",
@@ -220,6 +223,7 @@ for (const [id, { name, points }] of Object.entries(DIFFICULTIES)) {
 function resetSkills() { setupLevels = Object.fromEntries(Object.keys(SKILLS).map((id) => [id, 0])); }
 function openSetup() {
   resetSkills();
+  setupStats = null;
   renderSetup();
   showScreen("setup");
 }
@@ -229,7 +233,7 @@ function setupPoints() {
 function renderSetup() {
   const points = setupPoints();
   setText("skill-points", points);
-  document.querySelector('[data-action="partner"]').disabled = points > 0;
+  document.querySelector('[data-action="stats"]').disabled = points > 0;
   setText("difficulty-text", DIFFICULTIES[difficulty].text);
   for (const button of difficultyBox.children) {
     button.setAttribute("aria-pressed", String(button.dataset.difficulty === difficulty));
@@ -257,12 +261,103 @@ function renderSetup() {
         renderSetup();
         const again = document.querySelector(`[data-skill="${id}${sign}"]`);
         // 더 누를 수 없으면 다음에 올릴 스킬로, 포인트를 다 썼으면 다음 화면 버튼으로 옮깁니다.
-        const next = document.querySelector('[data-skill$="+"]:not(:disabled)') || document.querySelector('[data-action="partner"]');
+        const next = document.querySelector('[data-skill$="+"]:not(:disabled)') || document.querySelector('[data-action="stats"]');
         (again.disabled ? next : again).focus();
       });
       return button;
     };
     item.append(info, change("-", -1, level === 0), change("+", 1, level === SKILL_MAX || points === 0));
+    return item;
+  }));
+}
+
+// ===== 위원장의 능력 나누기 =====
+// 처음 시작할 때와 스테이지를 성공했을 때 씁니다. base: 지금 능력, added: 이번에 나눈 점수, next: 다 나눈 뒤에 할 일
+let setupStats = null; // 처음에 나눈 점수. 돌아왔다가 다시 와도 남습니다.
+let statPlan = null;
+const statCanvas = document.getElementById("stats-scene");
+
+function openLeaderStats() {
+  const points = DIFFICULTIES[difficulty].stats;
+  // 난이도를 바꿔 점수가 모자라면 처음부터 나눕니다.
+  if (!setupStats || sumStats(setupStats) > points) setupStats = { promo: 0, logic: 0, unity: 0 };
+  openStats({
+    title: "위원장의 능력",
+    text: "무엇을 올려도 연설로 모이는 사람과 터치 모금액이 늘어납니다.",
+    button: "임원 고르기",
+    points,
+    base: Object.fromEntries(STATS.map((stat) => [stat, SETTINGS.leaderStat])),
+    added: setupStats,
+    next: () => showScreen("partner"),
+  });
+}
+// 스테이지를 성공하면 위원장이 성장합니다.
+function openGrowth() {
+  const leader = run.members[0];
+  openStats({
+    title: "위원장이 성장했습니다!",
+    text: `${josa(stageInfo().name, "을", "를")} 치르며 한 뼘 더 자랐습니다. 어떤 능력을 키울까요?`,
+    button: "다음 스테이지로",
+    growth: true,
+    points: SETTINGS.growthPoints,
+    base: Object.fromEntries(STATS.map((stat) => [stat, leader[stat]])),
+    added: { promo: 0, logic: 0, unity: 0 },
+    next() {
+      for (const stat of STATS) leader[stat] += statPlan.added[stat];
+      startStage();
+    },
+  });
+  playSound("fanfare");
+}
+function sumStats(stats) { return STATS.reduce((sum, stat) => sum + stats[stat], 0); }
+function statPoints() { return statPlan.points - sumStats(statPlan.added); }
+function openStats(plan) {
+  statPlan = plan;
+  document.getElementById("stats-back").hidden = Boolean(plan.growth);
+  renderStats();
+  showScreen("stats");
+}
+function spreadStats() {
+  for (let i = 0; statPoints() > 0; i++) statPlan.added[STATS[i % STATS.length]] += 1;
+  renderStats();
+  document.getElementById("stats-done").focus();
+}
+function renderStats() {
+  const { title, text, button, base, added } = statPlan;
+  const points = statPoints();
+  if (reducedMotion.matches) drawStatScene(1); // 움직임을 줄인 화면에서는 바뀔 때만 다시 그립니다.
+  setText("stats-title", title);
+  setText("stats-text", text);
+  setText("stats-done", button);
+  setText("stat-points", points);
+  document.getElementById("stats-done").disabled = points > 0;
+  document.getElementById("stats-spread").disabled = points === 0;
+  document.getElementById("stat-list").replaceChildren(...STATS.map((stat) => {
+    const item = document.createElement("li");
+    const info = document.createElement("div");
+    const name = document.createElement("strong");
+    const value = document.createElement("span");
+    const use = document.createElement("small");
+    name.textContent = STAT_NAMES[stat];
+    value.className = "level";
+    value.textContent = base[stat] + added[stat] + (added[stat] ? ` (+${added[stat]})` : "");
+    use.textContent = LEADER_GUIDE[stat];
+    info.append(name, value, use);
+    const change = (sign, amount, disabled) => {
+      const control = makeButton(sign);
+      control.dataset.stat = stat + sign;
+      control.setAttribute("aria-label", `${STAT_NAMES[stat]} ${amount > 0 ? "올리기" : "내리기"}`);
+      control.disabled = disabled;
+      control.addEventListener("click", () => {
+        added[stat] += amount;
+        playSound("good");
+        renderStats();
+        const again = document.querySelector(`[data-stat="${stat}${sign}"]`);
+        (again.disabled ? document.querySelector('[data-stat$="+"]:not(:disabled)') || document.getElementById("stats-done") : again).focus();
+      });
+      return control;
+    };
+    item.append(info, change("-", -1, added[stat] === 0), change("+", 1, points === 0));
     return item;
   }));
 }
@@ -294,11 +389,11 @@ let rally = null; // 0시 장면 { state: arrive → count, age }
 
 function startNewGame(starter) {
   if (setupPoints() > 0) return;
-  run = createRun(starter, setupLevels);
+  run = createRun(starter, setupLevels, setupStats);
   guideLeft = readStorage(GUIDE_KEY) ? [] : Object.keys(GUIDE);
   startStage();
 }
-function createRun({ text, ...starter }, skills) {
+function createRun({ text, ...starter }, skills, stats) {
   const created = {
     difficulty,
     skills: { ...skills },
@@ -306,7 +401,7 @@ function createRun({ text, ...starter }, skills) {
     people: 0,  // 모인 사람. 다음 스테이지로 이어집니다.
     funds: 0,
     members: [
-      { name: "비대위원장", promo: 4, logic: 4, unity: 4, trained: 0, look: 0 },
+      { name: "비대위원장", trained: 0, look: 0, ...Object.fromEntries(STATS.map((stat) => [stat, SETTINGS.leaderStat + (stats?.[stat] || 0)])) },
       { ...starter },
     ],
     done: 0,    // 마친 활동
@@ -325,10 +420,6 @@ function startStage() {
   run.stage += 1;
   resetStage();
   run.funds += stageInfo().bonus;
-  if (run.stage > 1) {
-    // 지난 총회를 치르며 위원장이 성장합니다.
-    for (const stat of STATS) run.members[0][stat] += SETTINGS.stageGrowth;
-  }
   refreshCandidates();
   scheduleTrouble();
   run.checkpoint = null;
@@ -494,12 +585,12 @@ function showClear() {
     title: `${info.goal} 성공!`,
     text: `${info.win}\n${stageResult()}`,
     buttons: [{
-      label: last ? "결과 보기" : "다음 이야기로",
+      label: last ? "결과 보기" : "계속하기",
       keep: true,
       run() {
         run.rates.push(run.people / info.quorum);
         if (last) closeDialog(showEnding);
-        else showAd(() => closeDialog(startStage));
+        else showAd(() => closeDialog(openGrowth));
       },
     }],
   });
@@ -605,7 +696,7 @@ function goBack() {
     if (!dialogSpec?.cancel) return false;
     closeDialog(dialogSpec.cancel);
   } else if (currentScreen === "title") return false;
-  else if (currentScreen === "partner") actions.back();
+  else if (!run && ["stats", "partner"].includes(currentScreen)) actions.back();
   else actions.title();
   return true;
 }
@@ -773,6 +864,8 @@ function frame(now) {
     updateGame(dt);
     if (!paused && !dialog.open) sceneTime += dt;
     drawGame(sceneTime);
+  } else if (currentScreen === "stats" && !reducedMotion.matches) {
+    drawStatScene(now / 1000);
   } else if (currentScreen === "title" && !reducedMotion.matches) {
     drawBackdrop(now / 1000);
   }

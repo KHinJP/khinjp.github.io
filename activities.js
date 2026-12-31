@@ -43,7 +43,7 @@ function addPeople(people) {
 function rushPeople(people) {
   addPeople(people);
   cheer = 1;
-  popups.push({ x: 160, y: 156, text: `+${toPeople(people)}명!`, color: "#ffd98a", size: 18, age: -0.5 });
+  popups.push({ x: 160, y: 151, text: `+${toPeople(people)}명!`, color: "#ffd98a", size: 18, age: -0.5 });
 }
 
 // ===== 함성: 화면을 두드려 게이지를 채웁니다 =====

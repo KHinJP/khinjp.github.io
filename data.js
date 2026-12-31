@@ -19,7 +19,8 @@ const SETTINGS = {
   trainCostStep: 2,     // 올릴 때마다 비싸지는 가격
   trainGain: 2,         // 한 번에 오르는 능력 (스테이지 번호를 곱함)
   shoutsPerGrowth: 3,   // 함성을 이만큼 지를 때마다 위원장의 홍보가 1 오름
-  stageGrowth: 3,       // 다음 스테이지로 갈 때 오르는 위원장의 능력
+  leaderStat: 4,        // 처음에 위원장의 세 능력
+  growthPoints: 9,      // 스테이지를 성공했을 때 위원장의 능력에 나누는 점수
 
   // 모이는 사람. 비율은 모두 정족수에 대한 값입니다.
   speechPeople: 0.68,   // 연설만으로 한 스테이지 동안 모이는 비율
@@ -32,7 +33,7 @@ const SETTINGS = {
   showMorale: 35,       // 응원 공연으로 회복하는 사기
 
   // 함성: 화면을 두드려 게이지를 채우면 크게 외칩니다.
-  tapsPerSecond: 4,     // 1초에 인정하는 최대 터치
+  tapsPerSecond: 3,     // 1초에 인정하는 최대 터치
   shoutTaps: 6,         // 게이지를 채우는 터치 수
   shoutDecay: 0.15,     // 두드리지 않으면 1초에 줄어드는 게이지 (전체가 1)
   shoutPeople: 0.02,    // 함성 한 번에 모이는 비율
@@ -80,18 +81,20 @@ const STAT_NAMES = { promo: "홍보", logic: "논리", unity: "결속" };
 const STAT_USES = { promo: "생중계", logic: "대자보, 발언대", unity: "모금, 공연, 나누기, 사기 유지" };
 // 위원장의 능력을 올리는 화면에서, 모든 능력에 공통인 효과 말고 더 좋아지는 것
 const LEADER_USES = { promo: " (함성도)", logic: "", unity: " (사기 유지도)" };
+// 능력을 나누는 화면의 설명
+const LEADER_GUIDE = { promo: "함성을 듣고 더 많이 모임", logic: "논리로 푸는 사건에 유리함", unity: "사기가 천천히 떨어짐" };
 const STAT_COLORS = { promo: "#ffb454", logic: "#6bbcff", unity: "#ff8397" };
 
 // ===== 시작할 때 찍는 스킬 =====
 // value: 1레벨마다 오르는 값. 설명의 {value} 자리에도 들어갑니다.
 const SKILL_MAX = 3;
 // 난이도. default가 있는 난이도가 처음에 골라져 있습니다.
-// points: 처음에 받는 스킬 포인트, people: 사람이 모이는 정도, gap: 방해가 찾아오는 간격의 배율
+// points: 처음에 받는 스킬 포인트, stats: 처음에 위원장의 능력에 나누는 점수, people: 사람이 모이는 정도, gap: 방해가 찾아오는 간격의 배율
 // foe: 0시의 결전에서 상대가 미는 힘의 배율, words: 외울 구호의 길이에 더하는 값
 const DIFFICULTIES = {
-  easy: { name: "쉬움", points: 12, people: 1.14, gap: 1.3, foe: 0.75, words: -1, text: "사람이 잘 모이고 방해가 뜸합니다." },
-  normal: { name: "보통", points: 8, people: 0.95, gap: 1, foe: 1, words: 0, text: "알맞게 모이고 알맞게 방해합니다.", default: true },
-  hard: { name: "어려움", points: 4, people: 0.684, gap: 0.7, foe: 1.1, words: 0, text: "사람이 더디게 모이고 방해가 잦습니다." },
+  easy: { name: "쉬움", points: 8, stats: 14, people: 1.05, gap: 1.3, foe: 0.75, words: -1, text: "사람이 잘 모이고 방해가 뜸합니다." },
+  normal: { name: "보통", points: 6, stats: 10, people: 0.95, gap: 1, foe: 1, words: 0, text: "알맞게 모이고 알맞게 방해합니다.", default: true },
+  hard: { name: "어려움", points: 4, stats: 6, people: 0.71, gap: 0.7, foe: 1.1, words: 0, text: "사람이 더디게 모이고 방해가 잦습니다." },
 };
 const SKILLS = {
   promo: { name: "홍보 감각", value: 10, text: "생중계와 함성 효과 +{value}%" },
@@ -130,7 +133,7 @@ const ACTIVITIES = {
   fund: { name: "모금함 돌리기", minutes: 15, cost: 0, rest: 15, stat: "unity", text: "인원만큼 + 터치" },
   live: { name: "SNS 생중계", minutes: 14, cost: 5, rest: 6, stat: "promo", text: "잠깐 빨리 모임" },
   debate: { name: "자유 발언대", minutes: 12, cost: 4, rest: 6, opens: 90, stat: "logic", text: "한꺼번에 모임" },
-  show: { name: "응원 공연", minutes: 12, cost: 4, rest: 6, opens: 60, stat: "unity", text: "사기 회복" },
+  show: { name: "응원 공연", minutes: 12, cost: 6, rest: 6, opens: 60, stat: "unity", text: "사기 회복" },
   candle: { name: "야광봉 나누기", minutes: 14, cost: 6, rest: 6, opens: 120, stat: "unity", text: "친구를 데려옴" },
 };
 
@@ -143,7 +146,7 @@ const ACTIVITIES = {
 // chants: 단상에서 외치는 말, opening과 clear와 fail: 시작, 성공, 실패 애니메이션의 자막 (장면마다 하나씩 다섯 줄)
 const STAGES = [
   {
-    name: "학생총회", goal: "학생회장 탄핵", quorum: 500, par: 4.5, recruit: [26, 32], recruitCost: [27, 33], price: 1, bonus: 0,
+    name: "학생총회", goal: "학생회장 탄핵", quorum: 500, par: 6, recruit: [26, 32], recruitCost: [27, 33], price: 1, bonus: 0,
     crowd: "학생", candle: 0.12, gift: "야광봉",
     intro: "학생회장이 학생회비 사용처를 숨기고, 총회까지 열지 못하게 막고 있습니다.\n단상에 올라 오늘 밤 0시까지 학생 500명을 모으세요!",
     opening: [
@@ -175,7 +178,7 @@ const STAGES = [
     events: ["hall", "tempt", "rain", "exam", "mic", "coffee", "puppy", "alumni", "busking"],
   },
   {
-    name: "전국 학생총회", goal: "이사장 탄핵반대", quorum: 10000, par: 9.2, recruit: [32, 38], recruitCost: [30, 36], price: 2, bonus: 60,
+    name: "전국 학생총회", goal: "이사장 탄핵반대", quorum: 10000, par: 10.4, recruit: [32, 38], recruitCost: [30, 36], price: 2, bonus: 60,
     crowd: "학생", candle: 0.35, gift: "야광봉",
     intro: "이번에는 늘 학생 편에 서 온 대학 이사장을 부당하게 몰아내려 합니다.\n0시까지 전국의 학생 10,000명을 모아 탄핵 반대의 뜻을 보여 주세요!",
     opening: [
@@ -207,7 +210,7 @@ const STAGES = [
     events: ["warning", "server", "bus", "interview", "papers", "coffee", "viral", "alumni", "visitors"],
   },
   {
-    name: "국민 촛불집회", goal: "지도자 탄핵", quorum: 1000000, par: 13.2, recruit: [42, 48], recruitCost: [70, 86], price: 4, bonus: 60,
+    name: "국민 촛불집회", goal: "지도자 탄핵", quorum: 1000000, par: 14, recruit: [42, 48], recruitCost: [70, 86], price: 4, bonus: 60,
     crowd: "시민", candle: 0.9, gift: "촛불",
     intro: "학생들의 외침이 온 나라로 번졌습니다. 이제 시민들이 함께합니다.\n0시까지 광장에 촛불 1,000,000개를 밝혀 지도자를 탄핵시키세요!",
     opening: [
@@ -257,6 +260,7 @@ const RUMORS = {
 // cost: 돈으로 해결, stat과 need: 모든 임원의 능력 합이 모자라지 않아야 고를 수 있음
 // people: 떠나는 인원의 비율, morale: 사기 변화
 // good: 반가운 사건. join: 모이는 인원 (정족수에 대한 비율), funds: 받는 자금
+// wish: 위원장의 능력 하나가 오르는 범위. 어떤 능력이 얼마나 오를지는 랜덤입니다.
 // 처음 하는 사람에게 1스테이지에서 차례로 보여 주는 안내. 끝내는 조건은 game.js의 GUIDE_DONE에 있습니다.
 const GUIDE = {
   shout: "그림을 톡톡 두드려(스페이스) 함성을 질러요!",
@@ -271,7 +275,7 @@ const EVENTS = {
     title: "갑자기 꺼진 조명", text: "학생회장이 손을 써서 총회장의 전기가 끊겼습니다!",
     options: [
       { label: "발전기를 빌린다", cost: 6, done: "전보다 더 환해졌습니다!" },
-      { label: "학칙을 들고 따진다", stat: "logic", need: 20, done: "담당자가 진땀을 흘리며 전기를 다시 켰습니다!" },
+      { label: "학칙을 들고 따진다", stat: "logic", need: 23, done: "담당자가 진땀을 흘리며 전기를 다시 켰습니다!" },
       { label: "휴대폰 불빛으로 버틴다", people: 0.1, done: "어두워서 몇 명이 집으로 돌아갔습니다." },
     ],
   },
@@ -279,7 +283,7 @@ const EVENTS = {
     title: "솔깃한 제안", text: "상대편이 우리 임원에게 좋은 자리를 줄 테니 그만두라고 합니다!",
     options: [
       { label: "밥을 사 주며 다독인다", cost: 5, morale: 10, done: "배가 부르니 마음도 든든해졌습니다!" },
-      { label: "밤새 이야기를 나눈다", stat: "unity", need: 20, done: "서로를 더 믿게 되었습니다!" },
+      { label: "밤새 이야기를 나눈다", stat: "unity", need: 23, done: "서로를 더 믿게 되었습니다!" },
       { label: "모른 척한다", morale: -22, done: "분위기가 어색해졌습니다..." },
     ],
   },
@@ -287,7 +291,7 @@ const EVENTS = {
     title: "징계 경고장", text: "집회를 그만두지 않으면 징계하겠다는 경고장이 날아왔습니다!",
     options: [
       { label: "법률 상담을 받는다", cost: 7, done: "근거 없는 경고라는 답을 받았습니다!" },
-      { label: "공개 반박문을 쓴다", stat: "logic", need: 36, done: "반박문이 화제가 되어 경고가 철회됐습니다!" },
+      { label: "공개 반박문을 쓴다", stat: "logic", need: 39, done: "반박문이 화제가 되어 경고가 철회됐습니다!" },
       { label: "무시하고 버틴다", morale: -22, done: "다들 얼굴이 불안해 보입니다..." },
     ],
   },
@@ -295,7 +299,7 @@ const EVENTS = {
     title: "누리집 접속 마비", text: "누군가 생중계 누리집에 한꺼번에 접속해 멈추게 했습니다!",
     options: [
       { label: "서버를 늘린다", cost: 7, done: "이제 끄떡없습니다!" },
-      { label: "직접 전화로 알린다", stat: "unity", need: 36, done: "목소리를 들으니 더 믿음이 간다고 합니다!" },
+      { label: "직접 전화로 알린다", stat: "unity", need: 39, done: "목소리를 들으니 더 믿음이 간다고 합니다!" },
       { label: "풀릴 때까지 기다린다", people: 0.1, done: "소식을 못 본 사람들이 돌아갔습니다." },
     ],
   },
@@ -303,7 +307,7 @@ const EVENTS = {
     title: "광장 사용 불허", text: "광장을 쓸 수 없다는 통보가 왔습니다!",
     options: [
       { label: "옆 도로까지 빌린다", cost: 8, done: "오히려 자리가 더 넓어졌습니다!" },
-      { label: "법원에 이의를 신청한다", stat: "logic", need: 54, done: "집회의 자유가 인정됐습니다!" },
+      { label: "법원에 이의를 신청한다", stat: "logic", need: 57, done: "집회의 자유가 인정됐습니다!" },
       { label: "흩어져서 모인다", people: 0.1, done: "길을 찾지 못한 사람들이 돌아갔습니다." },
     ],
   },
@@ -315,7 +319,7 @@ const EVENTS = {
     title: "갑자기 내린 비", text: "맑던 하늘에서 비가 쏟아집니다! 사람들이 지붕을 찾아 두리번거립니다.",
     options: [
       { label: "우비를 나눠 준다", cost: 5, done: "알록달록한 우비로 광장이 환해졌습니다!" },
-      { label: "다 함께 노래를 부른다", stat: "unity", need: 14, done: "비를 맞으며 부른 노래가 더 크게 울렸습니다!" },
+      { label: "다 함께 노래를 부른다", stat: "unity", need: 17, done: "비를 맞으며 부른 노래가 더 크게 울렸습니다!" },
       { label: "그칠 때까지 버틴다", people: 0.1, done: "옷이 젖은 사람들이 집으로 돌아갔습니다." },
     ],
   },
@@ -323,7 +327,7 @@ const EVENTS = {
     title: "내일 아침 쪽지 시험", text: "하필 오늘 밤, 내일 아침에 시험을 본다는 공지가 올라왔습니다!",
     options: [
       { label: "광장에 공부 천막을 친다", cost: 5, done: "공부하며 자리를 지키는 학생이 늘었습니다!" },
-      { label: "요약본을 만들어 돌린다", stat: "logic", need: 14, done: "시험에 나올 것만 쏙쏙 뽑았다고 소문이 났습니다!" },
+      { label: "요약본을 만들어 돌린다", stat: "logic", need: 17, done: "시험에 나올 것만 쏙쏙 뽑았다고 소문이 났습니다!" },
       { label: "각자 알아서 한다", people: 0.1, done: "몇 명이 도서관으로 떠났습니다." },
     ],
   },
@@ -331,7 +335,7 @@ const EVENTS = {
     title: "고장 난 마이크", text: "마이크에서 삐 소리만 납니다. 뒤쪽까지 목소리가 들리지 않습니다!",
     options: [
       { label: "새 마이크를 빌린다", cost: 5, done: "목소리가 운동장 끝까지 들립니다!" },
-      { label: "릴레이로 말을 전한다", stat: "promo", need: 14, done: "앞줄부터 뒷줄까지 말이 파도처럼 전해졌습니다!" },
+      { label: "릴레이로 말을 전한다", stat: "promo", need: 17, done: "앞줄부터 뒷줄까지 말이 파도처럼 전해졌습니다!" },
       { label: "목으로 버틴다", morale: -22, done: "모두 목이 쉬어 버렸습니다..." },
     ],
   },
@@ -339,7 +343,7 @@ const EVENTS = {
     title: "끊기는 막차", text: "멀리서 온 학생들이 막차 시간 때문에 발을 구릅니다!",
     options: [
       { label: "돌아갈 버스를 빌린다", cost: 7, done: "마음 놓고 끝까지 함께하기로 했습니다!" },
-      { label: "재워 줄 친구를 찾는다", stat: "unity", need: 28, done: "학교가 달라도 모두 친구가 되었습니다!" },
+      { label: "재워 줄 친구를 찾는다", stat: "unity", need: 31, done: "학교가 달라도 모두 친구가 되었습니다!" },
       { label: "잘 가라고 인사한다", people: 0.1, done: "아쉬워하며 막차를 타러 떠났습니다." },
     ],
   },
@@ -347,7 +351,7 @@ const EVENTS = {
     title: "잘려 나간 인터뷰", text: "우리가 한 말이 앞뒤가 잘린 채 방송에 나갔습니다!",
     options: [
       { label: "전체 영상을 광고로 낸다", cost: 7, done: "진짜 내용을 본 사람들이 우리 편이 되었습니다!" },
-      { label: "해명 영상을 찍는다", stat: "promo", need: 28, done: "재치 있는 해명이 더 큰 화제가 되었습니다!" },
+      { label: "해명 영상을 찍는다", stat: "promo", need: 31, done: "재치 있는 해명이 더 큰 화제가 되었습니다!" },
       { label: "대응하지 않는다", people: 0.1, done: "오해한 사람들이 자리를 떠났습니다." },
     ],
   },
@@ -355,7 +359,7 @@ const EVENTS = {
     title: "사라진 서명지", text: "밤새 받은 서명지 상자가 감쪽같이 사라졌습니다!",
     options: [
       { label: "온라인 서명판을 만든다", cost: 7, done: "잃어버린 것보다 더 많이 모였습니다!" },
-      { label: "기록을 뒤져 되살린다", stat: "logic", need: 28, done: "꼼꼼히 남긴 기록 덕분에 모두 되찾았습니다!" },
+      { label: "기록을 뒤져 되살린다", stat: "logic", need: 31, done: "꼼꼼히 남긴 기록 덕분에 모두 되찾았습니다!" },
       { label: "처음부터 다시 받는다", morale: -22, done: "맥이 풀리지만 다시 펜을 들었습니다..." },
     ],
   },
@@ -363,7 +367,7 @@ const EVENTS = {
     title: "먹통이 된 휴대폰", text: "사람이 너무 많아 광장에서 휴대폰이 터지지 않습니다!",
     options: [
       { label: "이동 기지국을 부른다", cost: 8, done: "현장 소식이 다시 퍼져 나갑니다!" },
-      { label: "손팻말로 소식을 전한다", stat: "promo", need: 42, done: "손에서 손으로 소식이 퍼졌습니다!" },
+      { label: "손팻말로 소식을 전한다", stat: "promo", need: 45, done: "손에서 손으로 소식이 퍼졌습니다!" },
       { label: "풀릴 때까지 기다린다", people: 0.1, done: "일행을 놓친 사람들이 돌아갔습니다." },
     ],
   },
@@ -371,7 +375,7 @@ const EVENTS = {
     title: "매서운 한파", text: "기온이 뚝 떨어졌습니다. 촛불을 든 손이 꽁꽁 얼었습니다!",
     options: [
       { label: "손난로를 나눠 준다", cost: 8, done: "손도 마음도 따뜻해졌습니다!" },
-      { label: "어깨동무하고 뛴다", stat: "unity", need: 42, done: "땀이 날 만큼 후끈해졌습니다!" },
+      { label: "어깨동무하고 뛴다", stat: "unity", need: 45, done: "땀이 날 만큼 후끈해졌습니다!" },
       { label: "이를 악물고 버틴다", morale: -22, done: "모두 덜덜 떨고 있습니다..." },
     ],
   },
@@ -379,7 +383,7 @@ const EVENTS = {
     title: "화장실 대란", text: "화장실 줄이 광장을 한 바퀴 돌았습니다!",
     options: [
       { label: "이동식 화장실을 빌린다", cost: 8, done: "모두의 얼굴이 편안해졌습니다!" },
-      { label: "빈 곳을 찾아 지도를 만든다", stat: "logic", need: 42, done: "지도 한 장으로 줄이 사라졌습니다!" },
+      { label: "빈 곳을 찾아 지도를 만든다", stat: "logic", need: 45, done: "지도 한 장으로 줄이 사라졌습니다!" },
       { label: "참아 보자고 한다", people: 0.1, done: "급한 사람들이 먼저 떠났습니다." },
     ],
   },
@@ -424,7 +428,7 @@ const EVENTS = {
   },
   meteor: {
     good: true, title: "밤하늘의 별똥별", text: "광장 위로 별똥별이 쏟아집니다! 모두 하늘을 올려다봅니다.",
-    options: [{ label: "다 함께 소원을 빈다", morale: 35, done: "모두 같은 소원을 빌었습니다!" }],
+    options: [{ label: "다 함께 소원을 빈다", wish: [2, 5], done: "소원이 이루어졌습니다!" }],
   },
 };
 

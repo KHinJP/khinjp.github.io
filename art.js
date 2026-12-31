@@ -246,7 +246,7 @@ function memberPlace(index) {
   if (!job) return HOMES[index];
   return {
     poster: [14 + (run.posters.length % 3) * 19.5, 112],
-    fund: [160 + Math.sin(run.minute * 0.7) * 26, 134],
+    fund: [160 + Math.sin(run.minute * 0.7) * 26, 121], // 뛰어오르는 군중에 모금함이 가리지 않는 자리
     live: [277, 113],
     debate: [168, 90],
     show: [222, 133],
@@ -483,6 +483,34 @@ function drawPortrait(look, foe) {
   return sheet;
 }
 
+// 능력을 나누는 화면의 위원장. 나눈 점수만큼 별이 떠오르고, 다 나누면 만세를 합니다.
+function drawStatScene(time) {
+  const main = pen;
+  const ready = statPoints() === 0;
+  pen = statCanvas.getContext("2d");
+  pen.setTransform(6, 0, 0, 6, 0, 0); // 그림의 크기는 160x70입니다.
+  const night = pen.createLinearGradient(0, 0, 0, 70);
+  night.addColorStop(0, "#2a2560");
+  night.addColorStop(1, statPlan.growth ? "#d98a7a" : "#5b4a96");
+  pen.fillStyle = night;
+  pen.fillRect(0, 0, 160, 70);
+  poly("rgb(255 236 170 / 0.2)", [[72, 0], [88, 0], [118, 70], [42, 70]]);
+  round("#a9704b", 48, 58, 64, 14, 4);
+  round("#c98f63", 48, 58, 64, 4, 2);
+  const hop = ready || statPlan.growth ? Math.abs(Math.sin(time * 6)) * 3 : 0;
+  drawCharacter(80, 59 - hop, LOOKS[0], { time, headband: true, arms: ready ? "up" : "mega", mouth: ready || statPlan.growth ? 2 : 1 });
+  STATS.forEach((stat, row) => {
+    for (let i = 0; i < Math.min(8, statPlan.added[stat]); i++) {
+      const rise = (time * 0.35 + noise(row * 9 + i)) % 1;
+      const x = [14, 124, 142][row] + noise(row * 5 + i + 40) * 14;
+      pen.globalAlpha = 1 - rise;
+      star(x, 64 - rise * 56, 3, STAT_COLORS[stat]);
+    }
+  });
+  pen.globalAlpha = 1;
+  pen = main;
+}
+
 // ===== 하늘과 단상 =====
 // day이면 아침이 밝은 모습입니다. (2스테이지 클리어 애니메이션)
 function drawSky(time, day = false) {
@@ -684,7 +712,7 @@ function drawMember(index, time, rallying) {
   const tired = run.morale < 25;
   const own = time + index * 3;
   const step = walking ? Math.sin(own * 13) * 2.4 : 0;
-  if (walking && job?.id !== "candle" || !job) {
+  if (!job || walking && !["fund", "candle"].includes(job.id)) {
     const glad = rallying || cheer > 0.1;
     const hop = glad ? Math.abs(Math.sin(own * 8)) * 4 : 0;
     drawCharacter(x, y - hop, look, { time: own, step, slump: tired && !glad, arms: glad ? "up" : undefined, mouth: glad ? 2 : 0 });
@@ -836,7 +864,7 @@ function drawPlaza(time) {
   if (chant) {
     const grow = Math.min(1, chant.age * 6);
     pen.globalAlpha = Math.min(1, (1.6 - chant.age) * 3);
-    label(chant.text, 160, 130, Math.min(30, 240 / chant.text.length) * grow, "#ffd98a", "#e8485a");
+    label(chant.text, 160, 174, Math.min(26, 240 / chant.text.length) * grow, "#ffd98a", "#e8485a");
     pen.globalAlpha = 1;
   } else if (time % 3.2 < 2.2) {
     const speaking = findJob("debate") && !views[0]?.walking;
