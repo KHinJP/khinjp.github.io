@@ -1,9 +1,9 @@
 // 스테이지의 오프닝, 클리어, 실패 애니메이션을 관리합니다. 이야기마다 다섯 장면이 차례로 나옵니다.
-// 자막은 data.js의 STAGES에 있는 opening, clear, fail입니다. 그림은 art.js의 도구로 그립니다.
+// 자막은 data.js의 STAGES에 있는 opening, clear, fail, secret입니다. 그림은 art.js의 도구로 그립니다.
 
 const SCENE_SECONDS = 2.7; // 한 장면의 길이
 const SCENE_COUNT = 5;
-let story = null; // 보여 주는 중인 이야기 { kind: opening, clear, fail 중 하나, age, next }
+let story = null; // 보여 주는 중인 이야기 { kind: opening, clear, fail, secret 중 하나, age, next }
 
 // 장면에 맞춰 내는 소리 [장면 번호(0부터), 장면이 시작한 뒤 지난 시간(초), 소리 이름]. 스테이지 순서대로 적습니다.
 const STORY_SOUNDS = {
@@ -17,6 +17,9 @@ const STORY_SOUNDS = {
     [[0, 0.3, "cheer"], [1, 0.5, "pair"], [2, 0.3, "lose"], [3, 0.4, "fanfare"], [4, 1.2, "villain"]],
     [[0, 0.5, "cheer"], [1, 0.6, "done"], [2, 0.5, "clunk"], [2, 0.8, "win"], ...Array.from({ length: 5 }, (_, i) => [3, 0.4 + i * 0.45, "boom"]), [3, 0.5, "fanfare"], ...[0.4, 0.65, 0.9, 1.45, 1.65, 1.9, 2.05, 2.25].map((at) => [4, at, "boom"]), [4, 1.2, "clunk"], [4, 1.5, "win"]],
   ],
+  secret: [[], [],
+    [[0, 0.3, "cheer"], [1, 0.9, "clunk"], [1, 2.1, "clunk"], [2, 0.5, "fanfare"], [3, 0.8, "cheer"], [4, 0.6, "win"]],
+  ],
   fail: [
     [[0, 0.05, "lose"], [1, 1, "clunk"], [4, 0.6, "pair"]],
     [[0, 0.05, "lose"], [1, 1, "thunder"], [2, 0.2, "villain"], [4, 0.6, "pair"]],
@@ -26,7 +29,7 @@ const STORY_SOUNDS = {
 
 function playStory(kind, next) {
   story = { kind, age: 0, next };
-  setMessage("화면을 누르거나 스페이스를 누르면 건너뜁니다.");
+  setMessage("건너뛰기 버튼이나 스페이스를 누르면 넘어갑니다.");
   window.scrollTo(0, 0);
   renderGame();
   padButton.focus();
@@ -70,7 +73,7 @@ function drawStory(time) {
   if (story.kind === "clear") {
     const grow = index === 3 ? storyPart(0.4, 0.8) : 0;
     if (grow) label(last ? "우리가 해냈다!" : "총회 성사!", 160, last ? 62 : 44, (last ? 40 : 30) * grow, "#ffd98a", "#e8485a");
-  } else {
+  } else if (story.kind !== "secret") {
     round("rgb(43 38 74 / 0.85)", 6, 6, 70, 19, 9.5);
     label(`${run.stage}스테이지`, 41, 19.5, 11, "#ffd98a");
   }
@@ -958,8 +961,82 @@ const cityScenes = {
   ],
 };
 
+// ===== 숨겨진 이야기: 200만 명이 모이면 위원장이 새 지도자로 취임합니다 =====
+// 어깨띠를 두른 위원장. vow는 선서하느라 손을 든 정도(0~1)입니다.
+function drawNewLeader(time, x, y, vow, mouth) {
+  const { shirt } = LOOKS[0];
+  drawLeader(time, x, y, { mouth, arms: "hold" });
+  poly("#ffcf5c", [[x - 6.5, y - 17], [x - 3.5, y - 19], [x + 6.5, y - 8], [x + 4.5, y - 5.5]]);
+  for (const [side, lift] of [[-1, 0], [1, vow]]) {
+    const handX = x + side * (9 + lift * 6);
+    const handY = y - 9 - lift * 17;
+    limb(shirt, 3.8, x + side * 6, y - 15, handX, handY + 1);
+    circle(SKIN, handX, handY, 2.4);
+  }
+}
+const secretScenes = [
+  (time) => {
+    drawVenue(time, 1);
+    [["위원장!", 52, 0, 60], ["위원장!", 268, 0.4, 50], ["새 지도자로!", 108, 0.8, 22], ["새 지도자로!", 218, 1.1, 14]].forEach(([text, x, at, up]) => {
+      const rise = storyPart(at, at + 1.4);
+      if (!rise) return;
+      pen.globalAlpha = Math.min(1, rise * 4);
+      label(text, x, 146 - rise * up, 14, "#ffd98a", "#e8485a");
+      pen.globalAlpha = 1;
+    });
+  },
+  (time) => {
+    drawDaybreak(time, 1);
+    rect("#8fcf9f", 0, 124, 320, 56);
+    drawFriends(time, [[60, 146], [98, 142], [222, 142], [260, 146]], { mouth: 1 });
+    // 투표용지가 투표함으로 들어갑니다.
+    const drop = (sceneAge() / 1.2) % 1;
+    round("#fffaf0", 152, 62 + drop * 34, 16, 20, 2);
+    circle("#e8485a", 160, 72 + drop * 34, 3.4);
+    round("#e6e1f2", 130, 98, 60, 50, 5);
+    round("#fffaf0", 126, 94, 68, 9, 4);
+    round("#3a3044", 146, 96.5, 28, 3, 1.5);
+    label("투표함", 160, 130, 13, "#3a3044");
+  },
+  (time) => {
+    drawSky(time);
+    const hit = storyPart(0.4, 0.55) === 1;
+    drawBigScreen(hit ? "당선!" : "개표 중...", hit ? "비상대책위원장" : "두근두근", hit ? "#5cb987" : "#5f5299");
+    drawTeam(time, 142, 44, hit ? 7 : 0);
+    drawStoryCrowd(time, { top: 168, rows: 2, jump: hit ? 8 : 0, candle: true });
+    if (hit) drawConfetti(time, storyPart(0.5, 1.2));
+  },
+  (time) => {
+    drawDaybreak(time, 1);
+    drawSunbeams(time, 160, 40, 0.7);
+    // 취임식 단상과 기둥
+    round("#d8cfe6", 34, 14, 252, 14, 4);
+    for (const x of [44, 82, 224, 262]) round("#fffaf0", x, 26, 14, 84, 3);
+    round("#d8cfe6", 26, 106, 268, 12, 4);
+    round("#e6e1f2", 14, 116, 292, 14, 4);
+    poly("#c13347", [[142, 106], [178, 106], [190, 130], [130, 130]]);
+    label("취임식", 160, 25, 10, "#e8485a");
+    drawFriends(time, [[66, 108], [100, 108], [220, 108], [254, 108]], { hop: 3, arms: "up", mouth: 2 });
+    drawClose(1.4, 160, 140, () => drawNewLeader(time, 160, 117, storyPart(0.3, 0.8), 1 + Math.abs(Math.sin(time * 8)) * 2));
+    drawStoryCrowd(time, { top: 146, rows: 3, jump: 6 });
+    drawConfetti(time, storyPart(0.8, 1.6));
+  },
+  (time) => {
+    drawPalaceWindow(time, 1 - storyPart(0.2, 1.4), true);
+    drawClose(1.5, 160, 140, () => drawNewLeader(time, 160, 140, 0, 0));
+    // 책상 위에는 그날의 확성기가 놓여 있습니다.
+    round("#a9704b", 206, 128, 92, 9, 3);
+    rect("#8a5f45", 212, 136, 80, 30);
+    poly("#ffb454", [[236, 122], [262, 112], [262, 128], [236, 126]]);
+    round("#e8485a", 228, 120, 10, 8, 2.5);
+    const grow = storyPart(1.2, 1.7);
+    if (grow) label("새로운 아침", 160, 46, 30 * grow, "#ffd98a", "#e8485a");
+  },
+];
+
 const STORY_SCENES = {
   opening: [hallScenes.opening, campusScenes.opening, cityScenes.opening],
   clear: [hallScenes.clear, campusScenes.clear, cityScenes.clear],
   fail: [hallScenes.fail, campusScenes.fail, cityScenes.fail],
+  secret: [[], [], secretScenes],
 };

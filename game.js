@@ -589,13 +589,18 @@ function showClear() {
       keep: true,
       run() {
         run.rates.push(run.people / info.quorum);
-        if (last) closeDialog(showEnding);
+        if (last) closeDialog(run.people >= info.secretPeople ? showSecret : showEnding);
         else showAd(() => closeDialog(openGrowth));
       },
     }],
   });
 }
 
+// 숨겨진 이야기: 위원장이 새 지도자로 취임합니다.
+function showSecret() {
+  earn("secret");
+  playStory("secret", showEnding);
+}
 function showEnding() {
   const rate = run.rates.reduce((sum, value) => sum + value, 0) / run.rates.length / DIFFICULTIES[run.difficulty].people;
   const level = DIFFICULTIES[run.difficulty].name;
@@ -755,7 +760,8 @@ screens.game.addEventListener("pointerdown", (event) => {
 // 장면을 넘기는 것은 손을 뗄 때 합니다. 누를 때 넘기면 바뀐 화면의 버튼까지 함께 눌립니다.
 screens.game.addEventListener("click", (event) => {
   const button = event.target.closest("button");
-  if ((!button || button === padButton) && (story || incident || foeArriving() || trouble?.ready)) pressPad();
+  // 장면은 건너뛰기 버튼으로만 넘깁니다. 방해와 결전의 결과는 화면 어디를 눌러도 넘어갑니다.
+  if (button === padButton ? story || incident || foeArriving() || trouble?.ready : !button && trouble?.ready) pressPad();
 });
 padButton.addEventListener("contextmenu", (event) => event.preventDefault());
 // 연달아 두드려도 글자가 선택되거나 고른 버튼이 풀리지 않게 합니다.
