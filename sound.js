@@ -125,6 +125,7 @@ const SOUNDS = {
   word1() { tone(523, 0, 0.26, { volume: 0.35 }); },
   word2() { tone(659, 0, 0.26, { volume: 0.35 }); },
   word3() { tone(784, 0, 0.26, { volume: 0.35 }); },
+  word4() { tone(1047, 0, 0.26, { volume: 0.35 }); },
   wind() { hiss(500, 0, 1.1, { volume: 0.5, to: 900, sharp: 1.5 }); },
   squeal() { tone(1900, 0, 0.9, { type: "sine", volume: 0.12, to: 2300 }); },
   fly() {

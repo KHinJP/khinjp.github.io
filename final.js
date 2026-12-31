@@ -29,9 +29,10 @@ const FINAL = {
 };
 const WORDS = [
   { text: "탄핵", color: "#ff8fa0" }, { text: "반대", color: "#8fc9ff" },
-  { text: "독립", color: "#b5ea8c" }, { text: "지키자", color: "#ffd98a" },
+  { text: "대학", color: "#d3b3ff" }, { text: "독립", color: "#b5ea8c" },
+  { text: "지키자", color: "#ffd98a" },
 ];
-const WORD_X = [44, 121, 199, 276];
+const WORD_X = [36, 98, 160, 222, 284];
 const CANDLE_X = [38, 99, 160, 221, 282];
 const FIGHT_LINE = 118; // 이 아래를 누르면 구호나 촛불, 위를 누르면 함성입니다.
 
@@ -225,9 +226,9 @@ function drawEcho(time) {
     const lit = playing && echo.lit === i && echo.step !== "rest";
     const wait = playing && echo.step === "answer";
     pen.globalAlpha = lit || wait ? 1 : 0.5;
-    round(lit ? "#ffffff" : color, WORD_X[i] - 35, 138 - (lit ? 3 : 0), 70, 34, 10);
-    label(text, WORD_X[i] + 3, 160 - (lit ? 3 : 0), 16, "#3a3044");
-    drawKey(i + 1, WORD_X[i] - 32, 141 - (lit ? 3 : 0));
+    round(lit ? "#ffffff" : color, WORD_X[i] - 29, 138 - (lit ? 3 : 0), 58, 34, 10);
+    label(text, WORD_X[i], 161 - (lit ? 3 : 0), 16, "#3a3044");
+    drawKey(i + 1, WORD_X[i] - 25, 139 - (lit ? 3 : 0));
     pen.globalAlpha = 1;
   });
   if (!playing || echo.round < 0) return;
