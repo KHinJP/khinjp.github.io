@@ -314,6 +314,7 @@ function startStage() {
   run.stage += 1;
   Object.assign(run, {
     minute: 0, morale: 100, jobs: [], voiceRest: 0, rests: {}, lastPair: "",
+    beaten: false, // 0시의 결전에서 졌는지
     sticks: 0, // 야광봉을 나눈 횟수
     posters: [], // 붙인 대자보마다의 효과
     seen: [], candidates: [],
@@ -406,15 +407,15 @@ function stageResult() {
   return `모인 인원 ${toPeople(run.people)}명 / 정족수 ${toPeople(info.quorum)}명`;
 }
 function finishStage() {
-  if (run.people < stageInfo().quorum) {
+  if (run.beaten || run.people < stageInfo().quorum) {
     playStory("fail", showFail);
   } else playStory("clear", showClear);
 }
 
 function showFail() {
   openDialog({
-    title: "정족수 미달...",
-    text: `${stageResult()}\n아쉽지만 ${josa(stageInfo().name, "이", "가")} 무산되었습니다.`,
+    title: run.beaten ? "결전 패배..." : "정족수 미달...",
+    text: `${stageResult()}\n${run.beaten ? `${stageInfo().foe}과의 결전에서 밀려` : "아쉽지만"} ${josa(stageInfo().name, "이", "가")} 무산되었습니다.`,
     stacked: true,
     buttons: [
       { label: `${run.stage}스테이지 다시 도전하기`, keep: true, run: () => showAd(() => closeDialog(retryStage)) },

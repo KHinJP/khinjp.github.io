@@ -216,7 +216,7 @@ function drawFoe(x, y, options = {}, follower = false, stage = run.stage) {
 
 // ===== 광장의 움직임 =====
 const PODIUM = { x: 160, top: 90, half: 46 };
-const HOMES = [[160, 90], [112, 117], [208, 117], [88, 121], [232, 121]]; // 쉬는 자리. 0번은 위원장
+const HOMES = [[160, 90], [112, 117], [208, 117], [88, 121], [232, 121], [160, 122]]; // 쉬는 자리. 0번은 위원장
 const ASIDE_X = 124; // 자유 발언대를 하는 동안 위원장이 비켜서는 자리
 let zoom = 1; // 모인 인원이 많을수록 작아져서 멀리서 보는 것처럼 보입니다.
 let shownRatio = 0; // 그림에 보이는 군중의 정도. 실제 비율을 부드럽게 따라갑니다.
@@ -245,7 +245,7 @@ function memberPlace(index) {
   const job = run.jobs.find((item) => item.member === index);
   if (!job) return HOMES[index];
   return {
-    poster: [31 + (run.posters.length % 3) * 17, 112],
+    poster: [14 + (run.posters.length % 3) * 19.5, 112],
     fund: [160 + Math.sin(run.minute * 0.7) * 26, 134],
     live: [277, 113],
     debate: [168, 90],
@@ -267,7 +267,14 @@ function updatePlaza(dt) {
   shownRatio += (crowdRatio() - shownRatio) * Math.min(1, dt * 2);
   run.members.forEach((_, index) => {
     const [x, y] = memberPlace(index);
-    const view = views[index] ||= { x, y, walking: false };
+    const view = views[index] ||= { x, y, walking: false, up: 0 };
+    // 게시판 윗줄은 발판에 올라가서 붙이고, 다 붙이면 내려온 뒤에 걸어갑니다.
+    const high = !view.walking && run.posters.length < 3 && findJob("poster")?.member === index;
+    if (!high && view.up) {
+      view.up = Math.max(0, view.up - dt * 4);
+      return;
+    }
+    if (high) view.up = Math.min(1, view.up + dt * 3);
     const distance = Math.hypot(x - view.x, y - view.y);
     const step = Math.min(distance, dt * 75);
     view.walking = distance > 1.5;
@@ -660,11 +667,18 @@ function drawSpeaker(time, x) {
 }
 
 // ===== 임원들의 활동 =====
+const BOX = 18; // 게시판 윗줄에 닿으려고 밟는 상자의 높이
 function drawMember(index, time, rallying) {
   const member = run.members[index];
   const view = views[index] || { x: HOMES[index][0], y: HOMES[index][1] };
-  const { x, y, walking } = view;
+  const { x, walking, up = 0 } = view;
   if (index === 0) return drawSpeaker(time, x);
+  const y = view.y - up * BOX - Math.sin(up * Math.PI) * 5;
+  if (up) {
+    round("#8a5f45", x - 10, view.y - BOX, 20, BOX, 2.5);
+    round("#c98f63", x - 11, view.y - BOX, 22, 4.5, 2);
+    round("#a9704b", x - 7, view.y - BOX + 7, 14, 7, 1.5);
+  }
   const look = LOOKS[member.look];
   const job = run.jobs.find((item) => item.member === index);
   const tired = run.morale < 25;
@@ -681,7 +695,7 @@ function drawMember(index, time, rallying) {
   if (job.id === "poster") {
     // 붓을 들고 게시판에 글을 씁니다.
     drawCharacter(x, y, look, { time: own, arms: "hold" });
-    const handX = x + 9 + Math.sin(own * 8) * 3;
+    const handX = x + 13 + Math.sin(own * 8) * 3;
     limb(look.shirt, 3.8, x + 6, y - 15, handX, y - 24);
     circle(SKIN, handX, y - 25, 2.3);
     limb("#8a5f45", 1.8, handX, y - 26, handX - 1, y - 33);

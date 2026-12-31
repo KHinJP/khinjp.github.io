@@ -4,9 +4,9 @@
 
 const TIMING = {
   // 값은 duel이면 스테이지, final이면 단계의 순서입니다. seconds: 막대가 끝에서 끝까지 가는 시간 (초), zone: 초록 칸의 폭, push: 상대가 1초에 미는 힘
-  duel: { seconds: [1.2, 1.1, 1], zone: [0.24, 0.21, 0.18], push: [4.5, 6, 7.5] }, // 게임 중간의 확성기 대결
-  final: { seconds: [1.15, 1.05, 0.95], zone: [0.22, 0.2, 0.18], push: [4.6, 5.6, 6.8] }, // 1스테이지 0시의 결전
-  perfect: 0.3,           // 초록 칸 가운데 노란 칸의 비율
+  duel: { seconds: [1.2, 1.1, 1], zone: [0.195, 0.17, 0.146], push: [4.5, 6, 7.5] }, // 게임 중간의 확성기 대결
+  final: { seconds: [1.15, 1.05, 0.95], zone: [0.178, 0.162, 0.146], push: [3, 3.6, 4.4] }, // 1스테이지 0시의 결전
+  perfect: 1 / 3,         // 초록 칸 가운데 노란 칸의 비율. 양쪽에 같은 크기의 초록이 남습니다.
   perfectBonus: 1.5,      // 노란 칸에 맞혔을 때 효과 배율
   lock: 0.5,              // 빗나간 뒤 다시 누를 수 없는 시간 (초)
 };
@@ -76,6 +76,7 @@ function timingPower(result) { return result === "perfect" ? TIMING.perfectBonus
 
 // (x, y)는 막대 상자의 왼쪽 위, (textX, textY)는 누른 결과를 띄울 곳입니다.
 function drawTiming(timing, x, y, w, h, textX, textY) {
+  if (timing.result === "miss" && timing.resultAge < 0.35) x += Math.sin(timing.resultAge * 60) * (0.35 - timing.resultAge) * 14; // 빗나가면 막대가 흔들립니다.
   round("#fffaf0", x - 3, y - 3, w + 6, h + 6, h / 2 + 3);
   round("#3a3560", x, y, w, h, h / 2);
   const zone = (size, color) => round(color, x + (timing.zone - size / 2) * w, y, size * w, h, 5);

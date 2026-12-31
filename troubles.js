@@ -76,6 +76,7 @@ function chooseOption(option) {
 // state: ready(설명) → play → done(결과). 시간을 버티면 성공, 세 번 놓치면 실패입니다.
 // 확성기 대결(duel)만 게이지를 100까지 밀면 성공, 0이 되거나 시간이 다 되면 실패입니다.
 const SPOTS = [62, 160, 258, 62, 160, 258].map((x, i) => ({ x, y: i < 3 ? 78 : 137 }));
+const TORN = { fall: 0.6, empty: 0.95, end: 1.3 }; // 놓친 대자보가 떨어지고, 비어 있다가, 새로 붙을 때까지의 시간 (초)
 const LANES = [58, 160, 262];
 const LANE_END = 166;
 
@@ -114,6 +115,12 @@ function updateTrouble(dt) {
   trouble.lock = Math.max(0, trouble.lock - dt);
   trouble.push = Math.max(0, trouble.push - dt * 6);
   if (trouble.flash && (trouble.flash.age += dt) > 0.5) trouble.flash = null;
+  for (const spot of trouble.spots) {
+    if (spot.state !== "torn") continue;
+    spot.age += dt;
+    if (trouble.state === "done") spot.age = Math.min(spot.age, TORN.empty); // 막지 못했으면 다시 붙지 않습니다.
+    else if (spot.age >= TORN.end) spot.state = "ok";
+  }
   if (trouble.state === "ready") {
     if (trouble.timer > 0) return;
     trouble.state = "play";
@@ -140,12 +147,17 @@ function slip(x, y) {
 
 function updateSpots(dt) {
   trouble.spots.forEach((spot, i) => {
-    if (spot.state === "ok") return;
+    if (spot.state === "ok" || spot.state === "torn") return;
     spot.age += dt;
     if (spot.age < spotLimit()) return;
     const lost = spot.state === "bad";
     spot.state = "ok";
-    if (lost) slip(SPOTS[i].x, SPOTS[i].y);
+    if (!lost) return;
+    if (trouble.id === "ripper") {
+      Object.assign(spot, { state: "torn", age: 0 });
+      playSound("rip");
+    }
+    slip(SPOTS[i].x, SPOTS[i].y);
   });
   trouble.spawn -= dt;
   const free = trouble.spots.filter((spot) => spot.state === "ok");
@@ -179,7 +191,7 @@ function updateDuel(dt) {
 // index는 누른 자리 번호입니다. (0부터)
 function hitSpot(index) {
   const spot = trouble.spots[index];
-  if (trouble.lock > 0 || !spot) return;
+  if (trouble.lock > 0 || !spot || spot.state === "torn") return;
   const { x, y } = SPOTS[index];
   if (spot.state === "decoy") {
     spot.state = "ok";
@@ -194,12 +206,12 @@ function hitSpot(index) {
   playSound("good");
 }
 
-function hitLane(lane) {
+// y는 누른 높이입니다. 키보드로 누르면 없고, 그때는 그 줄에서 가장 아래에 있는 것을 누릅니다.
+function hitLane(lane, y) {
   if (trouble.lock > 0) return;
-  // 가장 아래에 있는 것부터 누릅니다.
-  const card = trouble.cards.filter((item) => item.lane === lane).sort((a, b) => b.y - a.y)[0];
+  const card = trouble.cards.filter((item) => item.lane === lane && (y === undefined || Math.abs(item.y - y) <= 20)).sort((a, b) => b.y - a.y)[0];
   if (!card) {
-    trouble.lock = 0.4;
+    if (y === undefined) trouble.lock = 0.4;
     return;
   }
   trouble.cards = trouble.cards.filter((item) => item !== card);
@@ -212,7 +224,7 @@ function hitLane(lane) {
 function shout() {
   const result = pressTiming(trouble.timing);
   if (!result) return;
-  playSound(result === "miss" ? "bad" : "good");
+  playSound({ perfect: "perfect", hit: "good", miss: "bad" }[result]);
   if (result === "miss") trouble.gauge -= SETTINGS.duelMiss;
   else {
     trouble.gauge += SETTINGS.duelHit * timingPower(result);
@@ -233,7 +245,7 @@ function tapTrouble(x, y) {
   if (trouble.state !== "play") return;
   if (trouble.final) return tapFinal(x, y);
   if (trouble.type === "duel") return shout();
-  if (trouble.type === "lanes") return hitLane(LANES.findIndex((lane) => Math.abs(x - lane) <= 51));
+  if (trouble.type === "lanes") return hitLane(LANES.findIndex((lane) => Math.abs(x - lane) <= 51), y);
   hitSpot(SPOTS.findIndex((spot) => Math.abs(x - spot.x) <= 48 && Math.abs(y - spot.y) <= 29));
 }
 
@@ -256,15 +268,17 @@ const FLY_SECONDS = 1.3; // 대결에서 이기면 상대가 날아가는 시간
 function endTrouble(won) {
   Object.assign(trouble, { state: "done", won, timer: trouble.id === "loud" && won ? 0.8 + FLY_SECONDS : 0.8, ready: false, gauge: won ? 100 : 0 });
   if (trouble.id !== "loud") trouble.gauge = 50;
+  if (trouble.spots.some((spot) => spot.state === "torn" && spot.age < TORN.fall)) trouble.timer += TORN.fall; // 뜯기는 모습을 보여 준 뒤 결과를 띄웁니다.
   playSound(won ? "win" : "lose");
   if (won && trouble.id === "loud") playSound("fly");
   if (won) run.solved += 1;
   if (trouble.final) {
     trouble.flash = null;
-    const change = run.people * SETTINGS.finalPeople * (won ? 1 : -1);
+    const change = won ? run.people * SETTINGS.finalPeople : 0;
     run.people += change;
-    trouble.result = `${won ? "+" : "-"}${toPeople(Math.abs(change))}명`;
-    setMessage(won ? "우리의 목소리가 이겼습니다!" : "상대의 소리에 몇 명이 발길을 돌렸습니다...");
+    run.beaten = !won;
+    trouble.result = won ? `+${toPeople(change)}명` : `${josa(stageInfo().name, "이", "가")} 무산되었습니다.`;
+    setMessage(won ? "우리의 목소리가 이겼습니다!" : "상대의 소리에 밀려 결전에서 졌습니다...");
   } else if (won) {
     const people = peopleFor(SETTINGS.troubleWinPeople);
     const funds = price(SETTINGS.troubleWinFunds);
@@ -287,9 +301,9 @@ function leaveTrouble() {
   if (!trouble?.ready || paused) return;
   const { final } = trouble;
   trouble = null;
-  if (final) startCount();
+  if (final) return run.beaten ? finishStage() : startCount();
   renderGame();
-  if (!final) focusDefault();
+  focusDefault();
 }
 
 // ===== 그림 =====
@@ -306,12 +320,12 @@ function drawTrouble(time) {
   }
   if (trouble.state === "ready") {
     drawNotice(`${trouble.final ? "결전! " : ""}${trouble.name}`, "#fffaf0", trouble.hint, "#ffd98a");
-    if (trouble.final) label("세 단계가 끝날 때 게이지가 가운데 선을 넘으면 승리!", 160, 47, 10, "#fffaf0", "#3a3044");
+    if (trouble.final) label("세 단계가 끝날 때 게이지가 가운데 선을 넘으면 승리! 지면 처음부터", 160, 47, 10, "#fffaf0", "#3a3044");
     return;
   }
   if (trouble.state === "done") {
-    if (trouble.timer > 0.8) return; // 상대가 날아가는 중
-    drawNotice(trouble.won ? "막아 냈다!" : "못 막았다...", trouble.won ? "#ffd98a" : "#d9d4ee", trouble.result, "#fffaf0");
+    if (trouble.timer > 0.8) return; // 상대가 날아가거나 대자보가 뜯기는 중
+    drawNotice(trouble.won ? trouble.final ? "결전 승리!" : "막아 냈다!" : trouble.final ? "결전 패배..." : "못 막았다...", trouble.won ? "#ffd98a" : "#d9d4ee", trouble.result, "#fffaf0");
     return;
   }
   if (trouble.id === "loud") return;
@@ -334,6 +348,44 @@ function drawKey(number, x, y) {
   label(number, x, y + 3.4, 9.5, "#fffaf0");
 }
 
+function drawPoster(i) {
+  const { goal } = stageInfo();
+  round("#fffaf0", 0, 0, 68, 54, 7);
+  label(goal, 34, 19, Math.min(12, 76 / goal.length), "#e8485a");
+  for (let line = 0; line < 4; line++) round("#d5cbd9", 8, 27 + line * 6, 40 + noise(i * 9 + line) * 14, 2.4, 1.2);
+  circle("#ffcf5c", 34, 1, 3);
+}
+// 놓친 대자보가 반으로 찢겨 떨어지고, 빈자리에 새 대자보가 붙습니다.
+const RIP_LINE = [[34, -6], [29, 9], [39, 20], [30, 33], [38, 44], [33, 62]];
+function drawTornPoster(i, age) {
+  const { x, y } = SPOTS[i];
+  const fall = age / TORN.fall;
+  const back = (age - TORN.empty) / (TORN.end - TORN.empty);
+  if (fall < 1) {
+    for (const side of [-1, 1]) {
+      pen.save();
+      pen.globalAlpha = Math.min(1, (1 - fall) * 2.5);
+      pen.translate(x + side * fall * 22, y + fall * fall * 70);
+      pen.rotate(side * fall * 1.1);
+      pen.translate(-34, -27);
+      pen.beginPath();
+      for (const [ripX, ripY] of RIP_LINE) pen.lineTo(ripX, ripY);
+      pen.lineTo(side < 0 ? -9 : 77, 62);
+      pen.lineTo(side < 0 ? -9 : 77, -6);
+      pen.clip();
+      drawPoster(i);
+      pen.restore();
+    }
+  } else if (back > 0) {
+    pen.save();
+    pen.globalAlpha = Math.min(1, back * 2);
+    pen.translate(x, y);
+    pen.scale(1.4 - back * 0.4, 1.4 - back * 0.4);
+    pen.translate(-34, -27);
+    drawPoster(i);
+    pen.restore();
+  }
+}
 // 게시판에 붙은 대자보 여섯 장을 철거반이 떼어 가려고 합니다.
 function drawRippers(time) {
   rect("#a9704b", 0, 0, 320, 180);
@@ -342,18 +394,19 @@ function drawRippers(time) {
   for (const { x, y } of SPOTS) round("rgb(90 50 30 / 0.3)", x - 32, y - 25, 68, 54, 7); // 기운 윗줄을 덮지 않게 먼저 그림
   SPOTS.forEach(({ x, y }, i) => {
     const spot = trouble.spots[i];
+    const torn = spot.state === "torn";
     const pull = spot.state === "bad" ? spot.age / spotLimit() : 0;
-    pen.save();
-    pen.translate(x - 34, y - 27);
-    pen.rotate(pull * 0.3 + Math.sin(time * 30) * pull * 0.06); // 곧 떼어 갈수록 크게 기울고 떨림
-    round("#fffaf0", 0, 0, 68, 54, 7);
-    label(stageInfo().goal, 34, 19, Math.min(12, 76 / stageInfo().goal.length), "#e8485a");
-    for (let line = 0; line < 4; line++) round("#d5cbd9", 8, 27 + line * 6, 40 + noise(i * 9 + line) * 14, 2.4, 1.2);
-    circle("#ffcf5c", 34, 1, 3);
-    pen.restore();
+    if (torn) drawTornPoster(i, spot.age);
+    else {
+      pen.save();
+      pen.translate(x - 34, y - 27);
+      pen.rotate(pull * 0.3 + Math.sin(time * 30) * pull * 0.06); // 곧 떼어 갈수록 크게 기울고 떨림
+      drawPoster(i);
+      pen.restore();
+    }
     if (spot.state !== "ok") {
-      const rise = Math.min(1, spot.age * 6);
-      const bad = spot.state === "bad";
+      const rise = torn ? 1 - spot.age / TORN.fall : Math.min(1, spot.age * 6); // 뜯고 나면 달아납니다.
+      const bad = spot.state !== "decoy";
       pen.save();
       pen.beginPath();
       pen.rect(x - 48, y - 40, 96, 70);
@@ -439,12 +492,38 @@ function drawBlast(age, y) {
   }
   pen.globalAlpha = 1;
 }
+// 맞혔을 때 상대에게 뻗어 나가는 소리. part는 0에서 1까지, 완벽하면 더 크고 별이 튑니다. 막대를 가리지 않게 위쪽에만 그립니다.
+function drawShout(part, y, perfect) {
+  pen.save();
+  pen.beginPath();
+  pen.rect(0, 0, SCENE_WIDTH, 142);
+  pen.clip();
+  pen.lineCap = "round";
+  pen.globalAlpha = 1 - part;
+  for (let i = 0; i < (perfect ? 4 : 2); i++) {
+    pen.strokeStyle = perfect ? ["#ffffff", "#ffe14d"][i % 2] : "#a6e07a";
+    pen.lineWidth = perfect ? 6 : 3;
+    pen.beginPath();
+    pen.arc(66, y, Math.max(1, 20 + part * (perfect ? 220 : 120) - i * 16), -0.4, 0.4);
+    pen.stroke();
+  }
+  for (let i = 0; i < 8 && perfect; i++) {
+    const turn = i * Math.PI / 4;
+    star(255 + Math.cos(turn) * part * 52, y + Math.sin(turn) * part * 40, 6 * (1 - part) + 1, i % 2 ? "#ffffff" : "#ffe14d");
+  }
+  pen.restore();
+}
+// 번갈아 외치는 말. 방금 빗나갔으면 위원장이 기침을 합니다.
+function drawDuelTalk(time, foeLine) {
+  const { result, resultAge } = trouble.timing;
+  if (result === "miss" && resultAge < 0.6) bubble("콜록!", 62, 72);
+  else if (Math.sin(time * 2) > 0) bubble(pick2(stageInfo().chants, time), 74, 62);
+  else bubble(foeLine, 246, 62, "#54487e", "#fffaf0");
+}
 function drawDuel(time) {
   drawFight(time);
   if (trouble.state !== "play") return;
-  const line = Math.sin(time * 2) > 0 ? pick2(stageInfo().chants, time) : null;
-  if (line) bubble(line, 74, 62);
-  else bubble("시끄러워!", 246, 62, "#54487e", "#fffaf0");
+  drawDuelTalk(time, "시끄러워!");
   drawTiming(trouble.timing, 50, 158, 220, 12, 160, 150);
 }
 // 위원장과 상대가 마주 서서 소리를 겨룹니다. rise만큼 위로 올려, 아래에 누를 것을 놓을 자리를 냅니다.
@@ -465,24 +544,36 @@ function drawFight(time, rise = 0) {
   }
   const flying = state === "done" && trouble.won ? FLY_SECONDS + 0.8 - trouble.timer : 0; // 이긴 뒤 지난 시간 (초)
   if (flying) drawBlast(flying, ground - 30);
+  // 방금 누른 결과의 모션. 1에서 시작해 0으로 잦아듭니다.
+  const { result, resultAge } = trouble.timing;
+  const move = (kind) => (state === "play" && result === kind ? Math.max(0, 1 - resultAge / 0.6) : 0);
+  const perfect = move("perfect");
+  const hit = move("hit");
+  const miss = move("miss");
+  if (perfect || hit) drawShout(1 - perfect - hit, ground - 30, Boolean(perfect));
   const spark = 6 + Math.abs(Math.sin(time * 20)) * 5 + trouble.push * 8;
   if (!flying) star(meet, ground - 29, spark, "#ffffff");
   pen.save();
-  pen.translate(40 + trouble.push * 6, ground);
-  pen.scale(1.5, 1.5);
-  drawCharacter(0, 0, LOOKS[0], { time, headband: true, arms: "mega", mouth: 3 });
+  pen.translate(40 + trouble.push * 6 - miss * 5, ground - Math.sin(perfect * Math.PI) * 14 - Math.sin(hit * Math.PI) * 4);
+  pen.rotate(miss * Math.sin(resultAge * 28) * 0.22); // 빗나가면 휘청입니다.
+  pen.scale(1.5 + perfect * 0.35, 1.5 + perfect * 0.35);
+  drawCharacter(0, 0, LOOKS[0], { time, headband: true, slump: miss > 0, arms: miss ? undefined : "mega", mouth: miss ? 1.5 : 3 + perfect * 3 });
   pen.restore();
+  if (miss) {
+    for (let i = 0; i < 3; i++) circle(`rgb(235 235 250 / ${miss * 0.7})`, 58 + i * 8 + (1 - miss) * 14, ground - 32 - i * 3, 3 + (1 - miss) * 4);
+  }
   for (let i = 2; i >= 0; i--) {
     pen.save();
     const gone = Math.max(0, flying - 0.2 - i * 0.12) / 0.75; // 앞사람부터 차례로 날아갑니다.
-    pen.translate(280 + i * 16 + trouble.push * 5 - gone * (70 - i * 30), ground - i * 5 - gone * 175);
+    pen.translate(280 + i * 16 + trouble.push * 5 + perfect * 10 + hit * 4 - gone * (70 - i * 30), ground - i * 5 - gone * 175 - Math.abs(Math.sin(miss * 9 + i)) * miss * 7);
+    pen.rotate(perfect * 0.4 + hit * 0.1);
     if (gone) {
       pen.translate(0, -20);
       pen.rotate(gone * (9 + i * 2));
       pen.translate(0, 20);
     }
     pen.scale(-1.5 + Math.min(1, gone) * 0.6, 1.5 - Math.min(1, gone) * 0.6);
-    const options = { time: time + i, angry: !gone, arms: gone ? "up" : i ? undefined : "mega", mouth: gone ? 3 : 2 };
+    const options = { time: time + i, angry: !gone && !miss && !perfect, arms: gone || perfect ? "up" : i ? undefined : "mega", mouth: gone || perfect || miss ? 3 : 2 };
     if (trouble.final) drawFoe(0, 0, options, i > 0);
     else drawCharacter(0, 0, VILLAIN, { ...options, cap: true });
     pen.restore();

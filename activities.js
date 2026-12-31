@@ -202,8 +202,8 @@ function makeRecruit() {
   const [low, high] = stageInfo().recruit;
   const total = randomInt(low, high);
   for (let i = STATS.length * 4; i < total; i++) recruit[Math.random() < 0.5 ? strong : pick(STATS)] += 1;
-  const [cheap, dear] = SETTINGS.recruitCost;
-  recruit.cost = cheap + (dear - cheap) * (total - low) / (high - low);
+  const [cheap, dear] = stageInfo().recruitCost;
+  recruit.cost = Math.round(cheap + (dear - cheap) * (total - low) / (high - low));
   return recruit;
 }
 function refreshCandidates() {
@@ -218,11 +218,11 @@ function openRecruit() {
     stacked: true,
     buttons: [
       ...run.candidates.map((recruit) => ({
-        label: `${recruit.name} (${price(recruit.cost)}만원)`,
+        label: `${recruit.name} (${recruit.cost}만원)`,
         detail: statText(recruit),
-        disabled: run.funds < price(recruit.cost),
+        disabled: run.funds < recruit.cost,
         run() {
-          run.funds -= price(recruit.cost);
+          run.funds -= recruit.cost;
           run.members.push(recruit);
           refreshCandidates();
           setMessage(`${josa(recruit.name, "이", "가")} 합류했습니다!`);

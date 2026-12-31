@@ -1,30 +1,30 @@
 // 0시의 결전을 관리합니다. 스테이지마다 방식이 다르고, 모두 세 단계로 갈수록 세집니다.
-// 어느 방식이든 중간에 끝나지 않고, 마지막에 게이지가 가운데 선을 넘어 있으면 이깁니다.
+// 어느 방식이든 중간에 끝나지 않고, 마지막에 게이지가 가운데 선을 넘어 있으면 이깁니다. 지면 인원이 충분해도 스테이지에 실패합니다.
 // 방식은 data.js의 STAGES에 있는 final에서 정합니다. 시작하고 끝내는 것은 troubles.js가 맡습니다.
 //   duel: 확성기 대결 (막대의 빠르기는 timing.js의 TIMING.final), echo: 구호 따라 외치기, guard: 촛불 지키기와 되받아치기
 
 // 배열은 단계의 순서입니다. 시간은 모두 실제 초이고, 순발력 스킬이 있으면 더 여유로워집니다.
 const FINAL = {
   phases: 3,
-  seconds: 36,             // duel과 guard의 길이. 세 단계로 똑같이 나눕니다.
+  seconds: 24,             // duel과 guard의 길이. 세 단계로 똑같이 나눕니다.
   banner: 1.4,             // "2단계!"를 보여 주는 시간
   echo: {
-    rounds: 2,             // 단계마다 외치는 구호의 수
-    length: [4, 5, 6],     // 구호의 길이
+    rounds: [0, 1, 2, 2],  // 외치는 구호마다의 단계. 마지막 단계만 두 번 외칩니다.
+    length: [4, 5, 5],     // 구호의 길이
     beat: [0.58, 0.52, 0.46], // 위원장이 한 마디를 외치는 시간
     answer: [1, 0.9, 0.8], // 한 마디를 따라 외칠 때까지 기다려 주는 시간
     rest: 0.9,             // 맞았는지 보여 주는 시간
-    hit: 8,                // 똑같이 외쳤을 때 미는 힘
+    hit: 10,               // 똑같이 외쳤을 때 미는 힘
     miss: 26,              // 틀렸을 때 밀리는 힘
   },
   guard: {
-    cycle: 5,              // 바람이 불고 숨을 고르는 한 번의 길이
-    gap: 1.5,              // 그 가운데 상대가 숨을 고르는 시간. 이때만 함성이 통하고, 밀리지 않습니다.
-    out: [0.75, 0.58, 0.45], // 촛불이 하나씩 꺼지는 간격
-    push: [2.5, 3, 3.5],   // 바람이 불 때 1초에 미는 힘
-    cold: 3,               // 꺼진 촛불 하나마다 1초에 더 밀리는 힘
+    cycle: 4,              // 바람이 불고 숨을 고르는 한 번의 길이
+    gap: 1.3,              // 그 가운데 상대가 숨을 고르는 시간. 이때만 함성이 통하고, 밀리지 않습니다.
+    out: [0.85, 0.68, 0.55], // 촛불이 하나씩 꺼지는 간격
+    push: [1.4, 1.8, 2.2], // 바람이 불 때 1초에 미는 힘
+    cold: 1.4,             // 꺼진 촛불 하나마다 1초에 더 밀리는 힘
     hit: 4,                // 함성을 지를 때 켜진 촛불 하나마다 미는 힘
-    miss: 6,               // 바람이 불 때 외치면 밀리는 힘
+    miss: 4,               // 바람이 불 때 외치면 밀리는 힘
   },
 };
 const WORDS = [
@@ -46,6 +46,7 @@ function createFinal() {
 }
 function finalSeconds() { return trouble.type === "echo" ? Infinity : FINAL.seconds; } // echo는 구호를 모두 외치면 끝납니다.
 function moveGauge(amount) { trouble.gauge = Math.max(0, Math.min(100, trouble.gauge + amount)); }
+function foePower() { return DIFFICULTIES[run.difficulty].foe; }
 function winning() { return trouble.gauge > 50; }
 
 function setPhase(phase) {
@@ -63,7 +64,7 @@ function updateFinal(dt) {
   if (trouble.type === "guard") updateGuard(dt);
   else {
     updateTiming(trouble.timing, dt);
-    moveGauge(-trouble.timing.rule.push * dt);
+    moveGauge(-trouble.timing.rule.push * foePower() * dt);
   }
 }
 
@@ -93,10 +94,10 @@ function nextEcho() {
   const { echo } = trouble;
   const rule = FINAL.echo;
   echo.round += 1;
-  if (echo.round >= rule.rounds * FINAL.phases) return endTrouble(winning());
-  setPhase(Math.floor(echo.round / rule.rounds));
+  if (echo.round >= rule.rounds.length) return endTrouble(winning());
+  setPhase(rule.rounds[echo.round]);
   const order = [];
-  while (order.length < rule.length[trouble.phase]) {
+  while (order.length < rule.length[trouble.phase] + DIFFICULTIES[run.difficulty].words) {
     const word = randomInt(0, WORDS.length - 1);
     if (word !== order.at(-1) || word !== order.at(-2)) order.push(word); // 같은 마디는 두 번까지만 이어집니다.
   }
@@ -140,7 +141,7 @@ function updateGuard(dt) {
     const lit = guard.candles.map((_, i) => i).filter((i) => guard.candles[i]);
     if (lit.length) guard.candles[pick(lit)] = false;
   }
-  if (guard.blowing) moveGauge(-(rule.push[phase] + rule.cold * (CANDLE_X.length - litCandles())) * dt);
+  if (guard.blowing) moveGauge(-(rule.push[phase] + rule.cold * (CANDLE_X.length - litCandles())) * foePower() * dt);
 }
 function lightCandle(index) {
   const { candles } = trouble.guard;
@@ -196,8 +197,7 @@ function drawFinal(time) {
   if (trouble.state !== "play") return;
   if (trouble.type === "duel") {
     drawTiming(trouble.timing, 50, 158, 220, 12, 160, 150);
-    if (Math.sin(time * 2) > 0) bubble(pick2(stageInfo().chants, time), 74, 62);
-    else bubble(stageInfo().foeLine, 246, 62, "#54487e", "#fffaf0");
+    drawDuelTalk(time, stageInfo().foeLine);
   }
   const { phase, banner } = trouble;
   if (!banner) return;
@@ -212,7 +212,7 @@ function drawFinalStatus() {
   for (let i = 0; i < FINAL.phases; i++) star(18 + i * 15, 24, i <= trouble.phase ? 7 : 4.5, i <= trouble.phase ? "#ffd98a" : "#6a64ab");
   if (trouble.state !== "play") return;
   const left = trouble.type === "echo"
-    ? `남은 구호 ${FINAL.echo.rounds * FINAL.phases - Math.max(0, trouble.echo.round)}개`
+    ? `남은 구호 ${FINAL.echo.rounds.length - Math.max(0, trouble.echo.round)}개`
     : `${Math.ceil(trouble.timer)}초`;
   const state = winning() ? "이기는 중!" : trouble.gauge === 50 ? "팽팽해요!" : "밀리는 중!";
   label(`${left}, ${state}`, 160, 13, 11, winning() ? "#ffe27a" : trouble.gauge === 50 ? "#ffffff" : "#ff9fb0", "#3a3044");

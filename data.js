@@ -12,10 +12,9 @@ const SETTINGS = {
   secondsPerMinute: 1,  // 게임 속 1분이 지나가는 실제 시간 (초)
   tickMinutes: 0.25,    // 한 번에 계산하는 시간 (게임 속 분)
 
-  // 자금은 모두 만원 단위. 가격은 스테이지의 price를 곱합니다.
+  // 자금은 모두 만원 단위. 임원의 가격(STAGES의 recruitCost)을 뺀 가격은 스테이지의 price를 곱합니다.
   startFunds: 12,
-  maxMembers: 5,        // 위원장을 포함한 최대 인원
-  recruitCost: [16, 21], // 능력의 합이 가장 낮은 임원과 가장 높은 임원의 가격
+  maxMembers: 6,        // 위원장을 포함한 최대 인원
   trainCost: 5,         // 위원장의 능력을 올리는 가격
   trainCostStep: 2,     // 올릴 때마다 비싸지는 가격
   trainGain: 2,         // 한 번에 오르는 능력 (스테이지 번호를 곱함)
@@ -24,7 +23,7 @@ const SETTINGS = {
 
   // 모이는 사람. 비율은 모두 정족수에 대한 값입니다.
   speechPeople: 0.68,   // 연설만으로 한 스테이지 동안 모이는 비율
-  posterBonus: 0.035,   // 대자보 한 장마다 빨라지는 정도
+  posterBonus: 0.025,   // 대자보 한 장마다 빨라지는 정도
   maxPosters: 6,
   statCurve: 0.5,       // 능력이 높을 때 효과가 커지는 정도 (1이면 능력에 비례)
   liveBonus: 0.25,      // 생중계하는 동안 빨라지는 정도
@@ -36,11 +35,11 @@ const SETTINGS = {
   tapsPerSecond: 4,     // 1초에 인정하는 최대 터치
   shoutTaps: 6,         // 게이지를 채우는 터치 수
   shoutDecay: 0.15,     // 두드리지 않으면 1초에 줄어드는 게이지 (전체가 1)
-  shoutPeople: 0.018,   // 함성 한 번에 모이는 비율
+  shoutPeople: 0.02,    // 함성 한 번에 모이는 비율
   shoutRest: 24,        // 함성 뒤 목을 쉬는 시간 (게임 속 분)
 
   // 모금함. 기본 모금액과 터치 추가 모금액을 더합니다.
-  fundsPerMinute: 0.55, // 기본 모금액. 정족수만큼 모였을 때 1분에 모이는 돈
+  fundsPerMinute: 0.45, // 기본 모금액. 정족수만큼 모였을 때 1분에 모이는 돈
   fundsPeople: [0.45, 1], // 기본 모금액을 계산할 때 인원 비율(인원 ÷ 정족수)의 한계
   fundsPerTap: 0.1,     // 터치 추가 모금액. 위원장의 세 능력이 모두 par일 때 한 번에 받는 돈
 
@@ -62,11 +61,11 @@ const SETTINGS = {
   troubleWinFunds: 4,
   troubleLosePeople: 0.08, // 못 막았을 때 떠나는 인원 (지금 인원에 대한 비율)
   troubleLoseMorale: 15,
-  finalPeople: 0.08,    // 0시 결전의 승패로 늘거나 주는 인원의 비율
+  finalPeople: 0.08,    // 0시 결전에서 이기면 늘어나는 인원의 비율. 지면 그 자리에서 실패합니다.
 
   // 확성기 대결. 막대의 빠르기와 상대의 힘은 timing.js의 TIMING에, 0시의 결전은 final.js의 FINAL에 있습니다.
   duelSeconds: 16,
-  duelHit: 15,
+  duelHit: 18,
   duelMiss: 6,
 
   // 시작 화면 배경
@@ -86,10 +85,11 @@ const STAT_COLORS = { promo: "#ffb454", logic: "#6bbcff", unity: "#ff8397" };
 const SKILL_MAX = 3;
 // 난이도. default가 있는 난이도가 처음에 골라져 있습니다.
 // points: 처음에 받는 스킬 포인트, people: 사람이 모이는 정도, gap: 방해가 찾아오는 간격의 배율
+// foe: 0시의 결전에서 상대가 미는 힘의 배율, words: 외울 구호의 길이에 더하는 값
 const DIFFICULTIES = {
-  easy: { name: "쉬움", points: 12, people: 1.2, gap: 1.3, text: "사람이 잘 모이고 방해가 뜸합니다." },
-  normal: { name: "보통", points: 8, people: 1, gap: 1, text: "알맞게 모이고 알맞게 방해합니다.", default: true },
-  hard: { name: "어려움", points: 4, people: 0.72, gap: 0.7, text: "사람이 더디게 모이고 방해가 잦습니다." },
+  easy: { name: "쉬움", points: 12, people: 1.2, gap: 1.3, foe: 0.75, words: -1, text: "사람이 잘 모이고 방해가 뜸합니다." },
+  normal: { name: "보통", points: 8, people: 1, gap: 1, foe: 1, words: 0, text: "알맞게 모이고 알맞게 방해합니다.", default: true },
+  hard: { name: "어려움", points: 4, people: 0.72, gap: 0.7, foe: 1.1, words: 0, text: "사람이 더디게 모이고 방해가 잦습니다." },
 };
 const SKILLS = {
   promo: { name: "홍보 감각", value: 10, text: "생중계와 함성 효과 +{value}%" },
@@ -137,10 +137,11 @@ const ACTIVITIES = {
 // final: 0시 결전의 방식(final.js)과 하는 방법
 // gift: 나누기 활동에서 나눠 주는 것
 // recruit: 영입하는 임원의 능력을 모두 더한 값의 범위
+// recruitCost: 능력의 합이 가장 낮은 임원과 가장 높은 임원의 가격
 // chants: 단상에서 외치는 말, opening과 clear와 fail: 시작, 성공, 실패 애니메이션의 자막 (장면마다 하나씩 다섯 줄)
 const STAGES = [
   {
-    name: "학생총회", goal: "학생회장 탄핵", quorum: 500, par: 4.5, recruit: [20, 26], price: 1, bonus: 0,
+    name: "학생총회", goal: "학생회장 탄핵", quorum: 500, par: 4.5, recruit: [26, 32], recruitCost: [27, 33], price: 1, bonus: 0,
     crowd: "학생", candle: 0.12, gift: "야광봉",
     intro: "학생회장이 학생회비 사용처를 숨기고, 총회까지 열지 못하게 막고 있습니다.\n단상에 올라 오늘 밤 0시까지 학생 500명을 모으세요!",
     opening: [
@@ -172,7 +173,7 @@ const STAGES = [
     events: ["hall", "tempt", "coffee", "rain", "exam", "mic"],
   },
   {
-    name: "전국 학생총회", goal: "이사장 탄핵반대", quorum: 10000, par: 8, recruit: [28, 34], price: 2, bonus: 25,
+    name: "전국 학생총회", goal: "이사장 탄핵반대", quorum: 10000, par: 9.2, recruit: [32, 38], recruitCost: [30, 36], price: 2, bonus: 60,
     crowd: "학생", candle: 0.35, gift: "야광봉",
     intro: "이번에는 늘 학생 편에 서 온 대학 이사장을 부당하게 몰아내려 합니다.\n0시까지 전국의 학생 10,000명을 모아 탄핵 반대의 뜻을 보여 주세요!",
     opening: [
@@ -204,7 +205,7 @@ const STAGES = [
     events: ["warning", "server", "bus", "interview", "papers", "coffee"],
   },
   {
-    name: "국민 촛불집회", goal: "지도자 탄핵", quorum: 1000000, par: 11, recruit: [36, 42], price: 4, bonus: 60,
+    name: "국민 촛불집회", goal: "지도자 탄핵", quorum: 1000000, par: 13.2, recruit: [42, 48], recruitCost: [70, 86], price: 4, bonus: 60,
     crowd: "시민", candle: 0.9, gift: "촛불",
     intro: "학생들의 외침이 온 나라로 번졌습니다. 이제 시민들이 함께합니다.\n0시까지 광장에 촛불 1,000,000개를 밝혀 지도자를 탄핵시키세요!",
     opening: [

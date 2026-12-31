@@ -74,7 +74,7 @@ function drawStory(time) {
     round("rgb(43 38 74 / 0.85)", 6, 6, 70, 19, 9.5);
     label(`${run.stage}스테이지`, 41, 19.5, 11, "#ffd98a");
   }
-  drawCaption(stageInfo()[story.kind][index]);
+  drawCaption(story.kind === "fail" && !index && run.beaten ? "결전에서 밀려 사람들이 흩어졌습니다." : stageInfo()[story.kind][index]);
 }
 // 그림 아래에 보여 주는 자막
 function drawCaption(line) {
@@ -135,7 +135,7 @@ function drawLeader(time, x, y, options = {}) { drawCharacter(x, y, LOOKS[0], { 
 // 함께한 임원들이 모두 만세를 합니다.
 function drawTeam(time, y, gap, hop) {
   run.members.forEach((member, i) => {
-    const x = 160 + [0, -1, 1, -2, 2][i] * gap;
+    const x = 160 + ([0, -1, 1, -2, 2, -3][i] + (run.members.length > 5 ? 0.5 : 0)) * gap;
     drawCharacter(x, y - Math.abs(Math.sin(time * 7 + i)) * hop, LOOKS[member.look], {
       time: time + i, headband: i === 0, arms: hop > 2 ? "up" : undefined, mouth: hop > 2 ? 2 : 0,
     });
@@ -494,7 +494,7 @@ const hallScenes = {
 // 무대 위에서 위원장 옆에 선 임원들
 function drawTeamBeside(time, y) {
   run.members.slice(1).forEach((member, i) => {
-    const x = 160 + [-52, 52, -84, 84][i];
+    const x = 160 + [-52, 52, -84, 84, -116][i];
     drawCharacter(x, y - Math.abs(Math.sin(time * 7 + i)) * 4, LOOKS[member.look], { time: time + i, arms: "up", mouth: 2 });
   });
 }
