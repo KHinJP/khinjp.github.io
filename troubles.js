@@ -24,8 +24,10 @@ function passTrouble(minutes) {
     beginTrouble(pickUnseen(all));
   } else if (run.eventIn <= 0) {
     run.eventIn = waitTime(SETTINGS.eventMinutes);
-    const id = pickUnseen(stageInfo().events);
+    const good = Math.random() < SETTINGS.goodEventChance;
+    const id = pickUnseen(stageInfo().events.filter((item) => Boolean(EVENTS[item].good) === good));
     if (!id) return;
+    if (good && (run.lucky += 1) >= 4) earn("lucky");
     run.troubleIn = Math.max(run.troubleIn, SETTINGS.troubleRest);
     showEvent(id);
   }
@@ -55,6 +57,10 @@ function openEvent(id) {
         disabled = teamStat(option.stat) < option.need;
       } else if (option.people) {
         detail = `모인 인원 -${option.people * 100}%`;
+      } else if (option.join) {
+        detail = `+${toPeople(peopleFor(option.join))}명`;
+      } else if (option.funds) {
+        detail = `+${price(option.funds)}만원`;
       } else {
         detail = option.morale < 0 ? "사기가 크게 떨어짐" : "사기가 오름";
       }
@@ -66,6 +72,8 @@ function openEvent(id) {
 function chooseOption(option) {
   if (option.cost) run.funds -= price(option.cost);
   if (option.people) run.people *= 1 - option.people;
+  if (option.join) rushPeople(peopleFor(option.join));
+  if (option.funds) run.funds += price(option.funds);
   if (option.morale) changeMorale(option.morale);
   if (option.cost || option.stat) run.solved += 1;
   setMessage(option.done);
@@ -141,6 +149,7 @@ function updateTrouble(dt) {
 function slip(x, y) {
   trouble.slips += 1;
   playSound("bad");
+  buzz([40, 40, 40]);
   trouble.flash = { x, y, good: false, age: 0 };
   if (trouble.slips >= SETTINGS.troubleLives) endTrouble(false);
 }
@@ -225,6 +234,7 @@ function shout() {
   const result = pressTiming(trouble.timing);
   if (!result) return;
   playSound({ perfect: "perfect", hit: "good", miss: "bad" }[result]);
+  if (result !== "hit") buzz(result === "miss" ? [40, 40, 40] : 30);
   if (result === "miss") trouble.gauge -= SETTINGS.duelMiss;
   else {
     trouble.gauge += SETTINGS.duelHit * timingPower(result);
@@ -270,6 +280,7 @@ function endTrouble(won) {
   if (trouble.id !== "loud") trouble.gauge = 50;
   if (trouble.spots.some((spot) => spot.state === "torn" && spot.age < TORN.fall)) trouble.timer += TORN.fall; // 뜯기는 모습을 보여 준 뒤 결과를 띄웁니다.
   playSound(won ? "win" : "lose");
+  buzz(won ? [60, 60, 120] : 300);
   if (won && trouble.id === "loud") playSound("fly");
   if (won) run.solved += 1;
   if (trouble.final) {
@@ -277,9 +288,10 @@ function endTrouble(won) {
     const change = won ? run.people * SETTINGS.finalPeople : 0;
     run.people += change;
     run.beaten = !won;
-    trouble.result = won ? `+${toPeople(change)}명` : `${josa(stageInfo().name, "이", "가")} 무산되었습니다.`;
+    trouble.result = run.practice ? "연습이 끝났습니다." : won ? `+${toPeople(change)}명` : `${josa(stageInfo().name, "이", "가")} 무산되었습니다.`;
     setMessage(won ? "우리의 목소리가 이겼습니다!" : "상대의 소리에 밀려 결전에서 졌습니다...");
   } else if (won) {
+    if (trouble.type !== "duel" && !trouble.slips) earn("flawless");
     const people = peopleFor(SETTINGS.troubleWinPeople);
     const funds = price(SETTINGS.troubleWinFunds);
     addPeople(people);
@@ -301,6 +313,7 @@ function leaveTrouble() {
   if (!trouble?.ready || paused) return;
   const { final } = trouble;
   trouble = null;
+  if (run.practice) return endPractice();
   if (final) return run.beaten ? finishStage() : startCount();
   renderGame();
   focusDefault();
@@ -320,7 +333,7 @@ function drawTrouble(time) {
   }
   if (trouble.state === "ready") {
     drawNotice(`${trouble.final ? "결전! " : ""}${trouble.name}`, "#fffaf0", trouble.hint, "#ffd98a");
-    if (trouble.final) label("세 단계가 끝날 때 게이지가 가운데 선을 넘으면 승리! 지면 처음부터", 160, 47, 10, "#fffaf0", "#3a3044");
+    if (trouble.final) label(`세 단계가 끝날 때 게이지가 가운데 선을 넘으면 승리!${run.practice ? "" : " 지면 처음부터"}`, 160, 47, 10, "#fffaf0", "#3a3044");
     return;
   }
   if (trouble.state === "done") {

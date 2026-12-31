@@ -82,10 +82,14 @@ h1 small { display: block; font-size: 0.5em; line-height: 1.5; }
 
 .menu {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
   width: min(100%, 300px);
   margin-top: clamp(24px, 5vh, 48px);
 }
+
+.menu button { padding-inline: 8px; }
+.menu button:first-child, .menu button:last-child { grid-column: 1 / -1; }
 
 button {
   min-height: 48px;
@@ -158,6 +162,7 @@ dialog {
 dialog::backdrop { background: rgb(28 22 54 / 0.6); }
 dialog h2 { font-size: 1.6rem; color: var(--red); }
 dialog p { margin: 10px 0 20px; word-break: keep-all; white-space: pre-line; }
+dialog.list p { text-align: left; font-size: 0.92rem; line-height: 1.7; }
 .dialog-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .dialog-buttons button { flex: 1 1 auto; padding-inline: 14px; font-size: 1rem; background: #6a6590; }
 .dialog-buttons.stacked { flex-direction: column; }
@@ -166,6 +171,23 @@ dialog p { margin: 10px 0 20px; word-break: keep-all; white-space: pre-line; }
 .dialog-buttons button:not(:disabled):hover,
 .dialog-buttons button:focus { background: var(--red); }
 .dialog-buttons button:focus-visible { outline-color: var(--ink); }
+
+/* ===== 업적 알림 ===== */
+.toast:not([hidden]) {
+  position: fixed;
+  inset: calc(12px + var(--safe-top, 0px)) 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: var(--round);
+  background: var(--gold);
+  color: var(--ink);
+  font-family: "Jua", "Malgun Gothic", sans-serif;
+  box-shadow: 0 6px 20px rgb(20 16 40 / 0.5);
+  pointer-events: none; /* 알림이 떠도 아래의 버튼을 누를 수 있게 합니다. */
+}
 
 /* ===== 스킬 목록 ===== */
 .skill-list {
@@ -230,8 +252,8 @@ dialog p { margin: 10px 0 20px; word-break: keep-all; white-space: pre-line; }
 .people i { height: 12px; margin-top: 3px; }
 .people b { background: linear-gradient(90deg, #d9702c, var(--gold)); transition: width 0.4s; }
 .hud-buttons { display: flex; gap: 6px; }
-.hud-buttons button, .hud .sound { min-height: 44px; padding: 6px 9px; font-size: 0.9rem; background: #514a85; }
-.hud-buttons button:not(:disabled):hover, .hud-buttons button:focus, .hud .sound:hover, .hud .sound:focus { background: var(--red); }
+.hud-buttons button, .hud .settings { min-height: 44px; padding: 6px 9px; font-size: 0.9rem; background: #514a85; }
+.hud-buttons button:not(:disabled):hover, .hud-buttons button:focus, .hud .settings:hover, .hud .settings:focus { background: var(--red); }
 
 #scene {
   display: block;
@@ -287,7 +309,7 @@ dialog p { margin: 10px 0 20px; word-break: keep-all; white-space: pre-line; }
 /* 넓은 화면: 윗줄에 제목과 버튼, 아랫줄에 시각과 자금과 사기 */
 @media (min-width: 561px) {
   .hud h2 { flex: 1 0 calc(100% - 360px); }
-  .hud > :not(h2, .sound, .hud-buttons) { order: 1; }
+  .hud > :not(h2, .settings, .hud-buttons) { order: 1; }
 }
 
 @media (max-width: 560px) {
@@ -297,7 +319,7 @@ dialog p { margin: 10px 0 20px; word-break: keep-all; white-space: pre-line; }
   .commands button { padding: 4px 6px; }
   .hud-buttons { width: 100%; }
   .hud h2 { flex: 1 0 calc(100% - 96px); }
-  .hud .sound { min-height: 36px; padding: 4px 9px; }
+  .hud .settings { min-height: 36px; padding: 4px 9px; }
   .hud-buttons button { flex: 1; }
 }
 
@@ -305,7 +327,8 @@ dialog p { margin: 10px 0 20px; word-break: keep-all; white-space: pre-line; }
 @media (max-height: 560px) {
   #screen-title { padding-top: 16vh; }
   .banner { font-size: clamp(2rem, 13vh, 3.6rem); }
-  .menu { grid-template-columns: 1fr 1fr; width: min(100%, 460px); }
+  .menu { width: min(100%, 460px); }
+  .menu button:first-child, .menu button:last-child { grid-column: auto; }
 }
 
 /* 가로로 눕힌 휴대폰: 그림은 왼쪽, 조작은 오른쪽 */

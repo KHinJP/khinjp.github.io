@@ -109,6 +109,7 @@ function finishEcho(good) {
   moveGauge(good ? FINAL.echo.hit : -FINAL.echo.miss);
   if (good) trouble.push = 1;
   playSound(good ? "cheer" : "bad");
+  buzz(good ? 60 : [40, 40, 40]);
 }
 function sayWord(word) {
   const { echo } = trouble;
@@ -160,6 +161,7 @@ function shoutBack() {
     trouble.lock = 0.5;
     trouble.flash = { x: 74, y: 60, good: false, text: "아직이에요!", age: 0 };
     moveGauge(-FINAL.guard.miss);
+    buzz([40, 40, 40]);
     return playSound("bad");
   }
   guard.shouted = true;
@@ -167,6 +169,7 @@ function shoutBack() {
   const power = litCandles();
   trouble.flash = { x: 160, y: 78, good: true, text: power === CANDLE_X.length ? "완벽한 함성!" : "함성!", age: 0 };
   moveGauge(FINAL.guard.hit * power);
+  buzz(60);
   playSound("cheer");
 }
 

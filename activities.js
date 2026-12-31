@@ -76,6 +76,8 @@ function shoutLoud() {
   voice = 0;
   run.voiceRest = SETTINGS.shoutRest;
   run.shouts += 1;
+  buzz(60);
+  earn("shout");
   if (run.shouts % SETTINGS.shoutsPerGrowth === 0) leader.promo += 1;
   const people = peopleFor(SETTINGS.shoutPeople * jobPower(leader, "promo"));
   chant = { text: pick(stageInfo().chants), age: 0 };
@@ -113,6 +115,8 @@ function readyPair(id) {
 }
 function pairUp(pair) {
   run.lastPair = pair.name;
+  if (!run.pairs.includes(pair.name)) run.pairs.push(pair.name);
+  if (run.pairs.length === PAIRS.length) earn("pairs");
   for (const id of pair.jobs) {
     const job = findJob(id);
     job.paired = true;
@@ -226,6 +230,7 @@ function openRecruit() {
         run() {
           run.funds -= recruit.cost;
           run.members.push(recruit);
+          if (run.members.length === SETTINGS.maxMembers) earn("team");
           refreshCandidates();
           setMessage(`${josa(recruit.name, "이", "가")} 합류했습니다!`);
           renderGame();

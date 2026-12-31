@@ -54,6 +54,7 @@ const SETTINGS = {
   // 방해
   troubleMinutes: [70, 96], // 방해 미니게임이 찾아오는 간격의 범위 (게임 속 분). 첫 번째는 절반 만에 옵니다.
   eventMinutes: [52, 68], // 선택 사건이 찾아오는 간격의 범위
+  goodEventChance: 0.3, // 선택 사건이 좋은 사건일 확률
   troubleRest: 10,       // 방해와 사건이 바로 이어지지 않게 두는 시간
   troubleSafeMinutes: 18, // 0시 직전 이 시간에는 찾아오지 않음
   troubleSeconds: 14,   // 미니게임에서 버티는 시간 (실제 초)
@@ -167,11 +168,11 @@ const STAGES = [
       "다시 외치면 더 많이 모일 거예요!",
     ],
     win: "학생 총회가 성사되어 학생회장 탄핵안이 가결되었습니다!\n소문을 들은 다른 학교 학생들이 연락해 옵니다.",
-    final: { type: "duel", hint: "흰 막대가 초록 칸에 올 때 누르세요!" },
+    final: { type: "duel", title: "확성기 대결", hint: "흰 막대가 초록 칸에 올 때 누르세요!" },
     foe: "학생회장", foeLine: "총회는 무효입니다!",
     chants: ["학생회장 탄핵!", "회비를 공개하라!", "총회를 열자!"],
     troubles: ["ripper", "loud"],
-    events: ["hall", "tempt", "coffee", "rain", "exam", "mic"],
+    events: ["hall", "tempt", "rain", "exam", "mic", "coffee", "puppy", "alumni", "busking"],
   },
   {
     name: "전국 학생총회", goal: "이사장 탄핵반대", quorum: 10000, par: 9.2, recruit: [32, 38], recruitCost: [30, 36], price: 2, bonus: 60,
@@ -199,11 +200,11 @@ const STAGES = [
       "비가 그치면 다시 외칩시다!",
     ],
     win: "전국 학생총회가 성사되어 이사장 탄핵 시도가 멈췄습니다!\n하지만 그 뒤에 나라의 지도자가 있었다는 사실이 드러납니다.",
-    final: { type: "echo", hint: "위원장이 외친 구호를 순서대로 누르세요!" },
+    final: { type: "echo", title: "구호 따라 외치기", hint: "위원장이 외친 구호를 순서대로 누르세요!" },
     foe: "탄핵 추진단", foeLine: "학생들은 돌아가라!",
     chants: ["탄핵 반대!", "대학의 독립!", "대학을 지키자!"],
     troubles: ["rumor", "ripper", "loud"],
-    events: ["warning", "server", "bus", "interview", "papers", "coffee"],
+    events: ["warning", "server", "bus", "interview", "papers", "coffee", "viral", "alumni", "visitors"],
   },
   {
     name: "국민 촛불집회", goal: "지도자 탄핵", quorum: 1000000, par: 13.2, recruit: [42, 48], recruitCost: [70, 86], price: 4, bonus: 60,
@@ -231,11 +232,11 @@ const STAGES = [
       "불씨를 나눠 다시 밝혀 봅시다!",
     ],
     win: "광장을 가득 메운 촛불 앞에서 지도자 탄핵안이 가결되었습니다!",
-    final: { type: "guard", hint: "꺼진 촛불을 켜고, 바람이 멈추면 함성!" },
+    final: { type: "guard", title: "촛불 지키기", hint: "꺼진 촛불을 켜고, 바람이 멈추면 함성!" },
     foe: "지도자 홍보단", foeLine: "촛불은 곧 꺼진다!",
     chants: ["지도자 탄핵!", "촛불은 안 꺼진다!", "국민이 주인이다!"],
     troubles: ["wind", "rumor", "loud"],
-    events: ["square", "network", "cold", "toilet", "riceball"],
+    events: ["square", "network", "cold", "toilet", "riceball", "meteor", "viral", "visitors"],
   },
 ];
 
@@ -255,6 +256,7 @@ const RUMORS = {
 // ===== 방해: 선택 사건 =====
 // cost: 돈으로 해결, stat과 need: 모든 임원의 능력 합이 모자라지 않아야 고를 수 있음
 // people: 떠나는 인원의 비율, morale: 사기 변화
+// good: 반가운 사건. join: 모이는 인원 (정족수에 대한 비율), funds: 받는 자금
 // 처음 하는 사람에게 1스테이지에서 차례로 보여 주는 안내. 끝내는 조건은 game.js의 GUIDE_DONE에 있습니다.
 const GUIDE = {
   shout: "그림을 톡톡 두드려(스페이스) 함성을 질러요!",
@@ -306,7 +308,7 @@ const EVENTS = {
     ],
   },
   coffee: {
-    title: "커피차 등장", text: "이름을 밝히지 않은 분이 커피차를 보내 주셨습니다!",
+    good: true, title: "커피차 등장", text: "이름을 밝히지 않은 분이 커피차를 보내 주셨습니다!",
     options: [{ label: "감사히 마신다", morale: 35, done: "모두 힘이 솟습니다!" }],
   },
   rain: {
@@ -382,8 +384,47 @@ const EVENTS = {
     ],
   },
   riceball: {
-    title: "시장에서 온 주먹밥", text: "시장 상인들이 밤새 만든 주먹밥을 한가득 가져오셨습니다!",
+    good: true, title: "시장에서 온 주먹밥", text: "시장 상인들이 밤새 만든 주먹밥을 한가득 가져오셨습니다!",
     options: [{ label: "맛있게 나눠 먹는다", morale: 35, done: "든든하게 먹고 다시 일어섰습니다!" }],
+  },
+  puppy: {
+    good: true, title: "광장에 온 강아지", text: "산책하던 강아지가 단상 앞까지 달려와 꼬리를 흔듭니다!",
+    options: [
+      { label: "다 함께 쓰다듬는다", morale: 35, done: "모두의 얼굴에 웃음꽃이 피었습니다!" },
+      { label: "마스코트로 임명한다", join: 0.05, done: "강아지를 보러 온 사람들이 자리를 잡았습니다!" },
+    ],
+  },
+  alumni: {
+    good: true, title: "졸업한 선배의 봉투", text: "졸업한 선배가 힘내라며 두툼한 봉투를 건넸습니다!",
+    options: [
+      { label: "활동비로 쓴다", funds: 8, done: "덕분에 할 수 있는 일이 늘었습니다!" },
+      { label: "모두에게 간식을 산다", morale: 35, done: "따뜻한 간식에 모두 힘이 났습니다!" },
+    ],
+  },
+  busking: {
+    good: true, title: "깜짝 거리 공연", text: "지나가던 거리 악사가 우리를 위해 한 곡 연주하겠다고 합니다!",
+    options: [
+      { label: "단상을 내어 준다", join: 0.05, done: "노랫소리를 듣고 사람들이 모여들었습니다!" },
+      { label: "다 함께 따라 부른다", morale: 35, done: "한목소리로 부르니 힘이 솟습니다!" },
+    ],
+  },
+  viral: {
+    good: true, title: "영상이 화제", text: "누군가 찍은 우리 영상이 순식간에 화제가 되었습니다!",
+    options: [
+      { label: "다음 영상을 올린다", join: 0.05, done: "영상을 본 사람들이 직접 찾아왔습니다!" },
+      { label: "후원 계좌를 알린다", funds: 8, done: "곳곳에서 응원의 후원금이 들어왔습니다!" },
+    ],
+  },
+  visitors: {
+    good: true, title: "멀리서 온 버스", text: "먼 도시에서 함께하겠다며 버스를 빌려 타고 왔습니다!",
+    options: [
+      { label: "앞자리를 내어 준다", join: 0.05, done: "박수를 받으며 자리를 채웠습니다!" },
+      { label: "단상에서 소개한다", morale: 35, done: "멀리서 온 응원에 모두 가슴이 뜨거워졌습니다!" },
+    ],
+  },
+  meteor: {
+    good: true, title: "밤하늘의 별똥별", text: "광장 위로 별똥별이 쏟아집니다! 모두 하늘을 올려다봅니다.",
+    options: [{ label: "다 함께 소원을 빈다", morale: 35, done: "모두 같은 소원을 빌었습니다!" }],
   },
 };
 
@@ -395,6 +436,22 @@ const RECRUIT_TITLES = [
 const TRAININGS = { promo: "발성 연습", logic: "원고 다듬기", unity: "구호 맞추기" };
 // 단상에서 외치는 말. 스테이지의 chants와 번갈아 나옵니다.
 const SPEECHES = ["함께해 주십시오!", "우리 목소리를 냅시다!", "0시까지 함께합시다!", "앞으로 모여 주세요!"];
+
+// 업적. 이루는 조건은 저마다 그 일이 일어나는 곳에서 earn("이름")으로 부릅니다.
+const ACHIEVEMENTS = {
+  shout: { name: "첫 함성", text: "함성 게이지를 채워 크게 외치기" },
+  stage1: { name: "회비를 지킨 밤", text: "1스테이지 성공하기" },
+  stage2: { name: "학생의 편에 서서", text: "2스테이지 성공하기" },
+  ending: { name: "백만 개의 촛불", text: "3스테이지까지 모두 성공하기" },
+  team: { name: "여섯이서 한마음", text: "임원을 최대 인원까지 모으기" },
+  flawless: { name: "철벽 방어", text: "방해 미니게임을 한 번도 놓치지 않고 막기 (확성기 대결 제외)" },
+  pairs: { name: "환상의 짝꿍", text: "한 게임에서 세 가지 짝을 모두 이루기" },
+  lucky: { name: "복이 굴러온 날", text: "한 게임에서 좋은 사건을 네 번 만나기" },
+  double: { name: "발 디딜 틈 없는 광장", text: "정족수의 두 배를 모아 스테이지 성공하기" },
+  unbroken: { name: "꺾이지 않는 마음", text: "한 번도 실패하지 않고 3스테이지까지 성공하기" },
+  hard: { name: "가시밭길 위원장", text: "어려움 난이도로 3스테이지까지 성공하기" },
+  gradeS: { name: "전설의 촛불", text: "최종 등급 S 받기" },
+};
 
 // 마지막에 받는 등급. 세 스테이지의 (모인 인원 ÷ 정족수) 평균이 rate 이상이면 받습니다.
 // 난이도마다 모이는 정도(people)가 다르므로 그만큼 나누어 견줍니다.

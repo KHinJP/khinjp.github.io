@@ -23,6 +23,12 @@ const EVENT_SOUNDS = {
   cold: [[0.1, "wind"], [1, "wind"]],
   toilet: [[0.2, "alarm"], [1.1, "bad"]],
   riceball: [[0.1, "good"], [1, "pair"]],
+  puppy: [[0.2, "good"], [0.9, "good"], [1.2, "pair"]],
+  alumni: [[0.2, "good"], [1, "coin"], [1.2, "coin"]],
+  busking: [[0.3, "word0"], [0.6, "word2"], [0.9, "word3"], [1.2, "pair"]],
+  viral: [[0.3, "coin"], [0.7, "coin"], [1.1, "pair"]],
+  visitors: [[0.2, "wind"], [1, "cheer"]],
+  meteor: [[0.3, "fly"], [1.2, "pair"]],
 };
 
 function showEvent(id) {
@@ -71,6 +77,22 @@ function drawSteam(time, x, y) {
 function drawWheel(x, y) {
   circle("#3a3044", x, y, 7);
   circle("#d8cfe6", x, y, 2.8);
+}
+function drawPuppy(time, x, y) {
+  const wag = Math.sin(time * 22) * 3;
+  oval("rgb(20 16 40 / 0.22)", x - 2, 146, 13, 2.4);
+  limb("#d99a5b", 3, x - 11, y - 11, x - 16, y - 18 + wag);
+  for (const leg of [-9, -4, 3, 7]) limb("#d99a5b", 3, x + leg, y - 6, x + leg, y - 1);
+  round("#e8b070", x - 13, y - 15, 23, 11, 5.5);
+  round("#e8485a", x + 4, y - 17, 8, 3, 1.5); // 목줄
+  circle("#e8b070", x + 10, y - 21, 7.6);
+  oval("#c98448", x + 4, y - 20, 2.7, 5.4);
+  oval("#c98448", x + 16.4, y - 20, 2.7, 5.4);
+  oval("#fffaf0", x + 11, y - 18.4, 4, 3);
+  circle("#3a3044", x + 7.6, y - 22.5, 1.1);
+  circle("#3a3044", x + 13.4, y - 22.5, 1.1);
+  oval("#3a3044", x + 11, y - 19.6, 1.5, 1.1);
+  oval("#ff8fa0", x + 11, y - 15.6, 1.4, 1.8); // 혀
 }
 // 놀라거나 신난 학생들
 function drawReaction(time, places, happy) {
@@ -430,5 +452,100 @@ const EVENT_SCENES = {
     for (let i = 0; i < 3; i++) drawSteam(time + i, x - 26 + i * 26, 88);
     drawReaction(time, [[250, 150], [286, 144]], come === 1);
     if (come === 1) label("♥", 268, 96 - (time * 12) % 9, 15, "#ff7d92");
+  },
+  // 강아지가 뛰어와 꼬리를 흔듭니다.
+  puppy(time) {
+    drawSky(time);
+    const come = storyPart(0, 1);
+    drawFriends(time, [[44, 140], [84, 148], [238, 148], [278, 140]], come === 1 ? { arms: "up", mouth: 2, hop: 4 } : { mouth: 2 });
+    drawClose(2, 160, 146, () => drawPuppy(time, 160 - (1 - come) * 130, 146 - Math.abs(Math.sin(time * 12)) * (come < 1 ? 5 : 1)));
+    if (come < 1) return;
+    bubble("멍멍!", 160, 66);
+    for (const [x, y] of [[112, 80], [212, 76]]) label("♥", x, y - (time * 12) % 9, 15, "#ff7d92");
+  },
+  // 선배가 걸어와 두툼한 봉투를 건넵니다.
+  alumni(time) {
+    drawSky(time);
+    const come = storyPart(0, 0.8);
+    const give = storyPart(0.8, 1.2);
+    drawClose(1.8, 160, 142, () => {
+      drawCharacter(118 - (1 - come) * 90, 142, LOOKS[3], { time, mouth: 1, arms: "hold", step: come < 1 ? Math.sin(time * 12) * 2.4 : 0 });
+      drawLeader(time, 200, 142, give === 1 ? { arms: "up", mouth: 2 } : { mouth: 1 });
+      if (come < 1) return;
+      const x = 134 + give * 32;
+      round("#fffaf0", x - 13, 118, 26, 16, 2.5);
+      poly("#e6d8c8", [[x - 12, 119], [x + 12, 119], [x, 127]]);
+      circle("#e8485a", x, 127, 2.6);
+      if (give === 1) for (let i = 0; i < 4; i++) star(x - 21 + i * 14, 110 - Math.sin(time * 5 + i * 2) * 4, 3, "#ffe27a");
+    });
+    if (come === 1) bubble("후배님들, 힘내요!", 86, 48);
+  },
+  // 거리 악사가 조명 아래에서 기타를 칩니다.
+  busking(time) {
+    drawSky(time);
+    const on = storyPart(0, 0.4);
+    poly(`rgb(255 236 180 / ${0.28 * on})`, [[146, 0], [174, 0], [222, 150], [98, 150]]);
+    drawReaction(time, [[40, 144], [78, 150], [242, 150], [280, 144]], sceneAge() > 0.8);
+    drawClose(1.9, 160, 146, () => {
+      drawCharacter(160, 146, LOOKS[4], { time, arms: "hold", mouth: 1 + Math.abs(Math.sin(time * 6)) * 1.5 });
+      pen.save();
+      pen.translate(159, 134);
+      pen.rotate(-0.35);
+      limb("#8a5f45", 2.6, 4, 0, 24, 0);
+      round("#5a3d2e", 22, -2.4, 6, 4.8, 1.2);
+      circle("#e0a15c", -4, 0, 6.4);
+      circle("#e0a15c", 3, 0, 5);
+      circle("#5a3d2e", -0.5, 0, 2.1);
+      pen.restore();
+      circle(SKIN, 157 + Math.sin(time * 16) * 1.4, 134, 2.3); // 줄을 튕기는 손
+    });
+    for (let i = 0; i < 5; i++) {
+      const rise = (time * 0.6 + i / 5) % 1;
+      label("♪", 100 + i * 30 + Math.sin(time * 3 + i) * 5, 92 - rise * 54, 15, `rgb(255 217 138 / ${1 - rise})`);
+    }
+  },
+  // 휴대폰 속 영상의 조회수가 빠르게 올라갑니다.
+  viral(time) {
+    drawSky(time);
+    const up = storyPart(0.2, 1.4);
+    drawReaction(time, [[46, 144], [86, 150], [234, 150], [274, 144]], up === 1);
+    drawPhone(160, 84, () => {
+      rect("#5f72ad", -29, -48, 58, 56);
+      pen.save();
+      pen.beginPath();
+      pen.rect(-29, -48, 58, 56);
+      pen.clip();
+      drawLeader(time, 0, 10, { arms: "mega", mouth: 2 });
+      pen.restore();
+      label("조회수", 0, 21, 8.5, "#6a64ab");
+      label(`${Math.floor(up * up * 100)}만`, 0, 38, 16, "#e8485a");
+    });
+    for (let i = 0; i < 8 * up; i++) {
+      const rise = (time * 0.7 + noise(i)) % 1;
+      label("♥", 206 + noise(i + 9) * 44, 120 - rise * 96, 11 + noise(i + 3) * 7, `rgb(255 125 146 / ${1 - rise})`);
+    }
+  },
+  // 버스 두 대가 들어오고 모두 반깁니다.
+  visitors(time) {
+    drawSky(time);
+    const come = storyPart(0, 1);
+    drawBus(226 + (1 - come) * 240, 116, "#5b9be0", "함께", -1, come < 1 ? time : 0);
+    drawBus(126 + (1 - come) * 300, 124, "#5cb987", "응원", -1, come < 1 ? time : 0);
+    drawReaction(time, [[36, 150], [76, 156], [118, 158], [202, 158], [244, 156], [284, 150]], come === 1);
+    if (come === 1) bubble("우리도 왔어요!", 160, 56);
+  },
+  // 별똥별이 쏟아지고 모두 하늘을 봅니다.
+  meteor(time) {
+    drawSky(time);
+    for (let i = 0; i < 9; i++) {
+      const fall = (sceneAge() * 0.9 + noise(i + 3)) % 1;
+      const x = 60 + noise(i + 11) * 290 - fall * 130;
+      const y = fall * 92 - 6;
+      limb(`rgb(255 240 190 / ${0.55 * (1 - fall)})`, 1.8, x + 26, y - 18, x, y);
+      star(x, y, 4.2 * (1 - fall * 0.5), "#fff3c4");
+    }
+    drawFriends(time, [[52, 146], [100, 152], [220, 152], [268, 146]], { arms: "up", mouth: 2 });
+    drawLeader(time, 160, 150, { arms: "up", mouth: 2 });
+    if (sceneAge() > 1) for (const x of [52, 268]) label("와아!", x, 98, 14, "#ffd98a", "#3a3044");
   },
 };

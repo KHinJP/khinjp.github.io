@@ -1,13 +1,17 @@
-// 효과음을 만들고 음소거를 관리합니다. 음원 파일 없이 브라우저의 Web Audio로 소리를 만듭니다.
+// 효과음과 배경음악을 만들고 소리, 음악, 진동의 설정을 관리합니다. 음원 파일 없이 브라우저의 Web Audio로 소리를 만듭니다.
 // playSound("이름")으로 부릅니다. 소리를 쓸 수 없는 브라우저에서는 아무 일도 하지 않습니다.
 
 const MUTE_KEY = "studentAssembly.muted";
+const MUSIC_KEY = "studentAssembly.musicOff";
+const BUZZ_KEY = "studentAssembly.buzzOff";
 const SOUND_VOLUME = 1;   // 전체 소리 크기 (0~1)
 const SOUND_GAP = 0.05;   // 같은 소리가 겹쳐 찢어지지 않게 두는 간격 (초)
 let audio = null;         // 사용자가 화면을 처음 누를 때 만듭니다.
 let speaker = null;       // 모든 소리가 지나가는 곳
 let noiseData = null;
 let muted = readStorage(MUTE_KEY) === true;
+let musicOff = readStorage(MUSIC_KEY) === true;
+let buzzOff = readStorage(BUZZ_KEY) === true;
 const lastPlayed = {};
 
 // 브라우저는 사용자가 누르기 전에는 소리를 막으므로, 누를 때마다 켜져 있는지 확인합니다.
@@ -41,12 +45,42 @@ function toggleSound() {
 function applyMute(value) {
   muted = value;
   if (speaker) speaker.gain.value = muted ? 0 : SOUND_VOLUME;
-  renderSoundButtons();
 }
-function renderSoundButtons() {
-  for (const button of document.querySelectorAll('[data-action="sound"]')) {
-    button.textContent = muted ? "소리 꺼짐" : "소리 켜짐";
-  }
+function toggleMusic() {
+  musicOff = !musicOff;
+  writeStorage(MUSIC_KEY, musicOff || null);
+}
+function toggleBuzz() {
+  buzzOff = !buzzOff;
+  writeStorage(BUZZ_KEY, buzzOff || null);
+  buzz(60);
+}
+// 휴대폰을 진동시킵니다. pattern은 울리는 시간이나 [울림, 쉼, 울림...]입니다. (밀리초)
+function buzz(pattern) {
+  if (!buzzOff && !storePaused) navigator.vibrate?.(pattern);
+}
+
+function openSettings() {
+  const toggle = (name, off, change) => ({
+    label: `${name} ${off() ? "꺼짐" : "켜짐"}`,
+    keep: true,
+    run(button) {
+      change();
+      button.textContent = `${name} ${off() ? "꺼짐" : "켜짐"}`;
+    },
+  });
+  openDialog({
+    title: "설정",
+    text: "소리를 끄면 배경음악도 함께 꺼집니다.",
+    stacked: true,
+    buttons: [
+      toggle("소리", () => muted, toggleSound),
+      toggle("배경음악", () => musicOff, toggleMusic),
+      ...(navigator.vibrate ? [toggle("진동", () => buzzOff, toggleBuzz)] : []),
+      { label: "닫기" },
+    ],
+    cancel() {},
+  });
 }
 
 // ===== 소리의 재료 =====
@@ -144,4 +178,67 @@ function playSound(name) {
   lastPlayed[name] = audio.currentTime;
   SOUNDS[name]();
 }
-renderSoundButtons();
+
+// ===== 배경음악 =====
+// 반 박자마다 한 칸씩 나아가며 되풀이합니다. 숫자는 음의 높이(60이 가운데 도)이고, 0은 쉼표입니다.
+const MUSIC_VOLUME = 0.065;
+const MUSIC_AHEAD = 0.25; // 끊기지 않게 미리 예약해 두는 시간 (초)
+const SONGS = {
+  // 평소: 밝고 가벼운 행진
+  plaza: {
+    lead: [
+      76, 0, 79, 0, 76, 74, 72, 0, 74, 0, 0, 71, 74, 0, 67, 0, 72, 0, 76, 0, 72, 71, 69, 0, 69, 0, 72, 0, 77, 76, 74, 0,
+      76, 0, 79, 0, 81, 79, 76, 0, 74, 0, 79, 0, 74, 0, 71, 0, 72, 0, 69, 0, 65, 69, 72, 0, 74, 0, 0, 0, 0, 0, 0, 0,
+    ],
+    bass: [48, 43, 45, 41, 48, 43, 41, 43], // 여덟 칸마다 하나씩
+  },
+  // 방해와 결전: 낮고 빠른 단조
+  tense: {
+    lead: [
+      69, 0, 0, 72, 0, 0, 71, 0, 69, 0, 0, 64, 0, 0, 0, 0, 65, 0, 0, 69, 0, 0, 72, 0, 71, 0, 0, 68, 0, 0, 0, 0,
+    ],
+    bass: [45, 45, 41, 40],
+  },
+};
+let music = null; // { song, step, at } 지금 곡과 다음 칸을 울릴 시각
+
+// 지금 어울리는 곡. 없으면 조용히 합니다. drums는 북의 세기, quiet이면 멜로디를 쉽니다.
+function musicMood() {
+  if (currentScreen !== "game") return { song: "plaza", tempo: 84, drums: 0 };
+  if (paused || story?.kind === "fail" || rally?.state === "count" || trouble?.state === "done") return null;
+  if (trouble || rally) {
+    // 구호를 소리로 외울 수 있게 그때는 북만 울립니다.
+    return { song: "tense", tempo: 138, drums: 2, quiet: trouble?.type === "echo" };
+  }
+  if (story) return { song: "plaza", tempo: 92, drums: 0 };
+  const late = run.minute / SETTINGS.stageMinutes; // 0시가 가까울수록 빨라지고 북이 더해집니다.
+  return { song: "plaza", tempo: 92 + late * 44, drums: late < 0.25 ? 0 : late < 0.65 ? 1 : 2 };
+}
+function updateMusic() {
+  const mood = !muted && !musicOff && !storePaused && !document.hidden && audio?.state === "running" ? musicMood() : null;
+  if (!mood) {
+    music = null;
+    return;
+  }
+  if (music?.song !== mood.song) music = { song: mood.song, step: 0, at: audio.currentTime + 0.1 };
+  if (music.at < audio.currentTime) music.at = audio.currentTime + 0.02; // 늦었으면 밀린 만큼 건너뜁니다.
+  while (music.at < audio.currentTime + MUSIC_AHEAD) {
+    const beat = 30 / mood.tempo;
+    playStep(SONGS[mood.song], music.step, music.at - audio.currentTime, beat, mood);
+    music.step += 1;
+    music.at += beat;
+  }
+}
+function playStep({ lead, bass }, step, at, beat, { drums, quiet }) {
+  const pitch = (note) => 440 * 2 ** ((note - 69) / 12);
+  const note = lead[step % lead.length];
+  const root = bass[Math.floor(step / 8) % bass.length];
+  const part = step % 8;
+  if (!quiet) {
+    if (note) tone(pitch(note), at, beat * 1.7, { volume: MUSIC_VOLUME });
+    if (part % 2 === 0) tone(pitch(root + [0, 7, 12, 7][part / 2]), at, beat * 1.5, { type: "sine", volume: MUSIC_VOLUME });
+  }
+  if (drums && part % 4 === 0) tone(120, at, 0.16, { type: "sine", volume: MUSIC_VOLUME * 1.6, to: 50 });
+  if (drums > 1 && part % 2 === 1) hiss(6000, at, 0.05, { volume: MUSIC_VOLUME * 0.5 });
+}
+setInterval(updateMusic, 100);

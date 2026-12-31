@@ -52,10 +52,12 @@ const dialog = document.getElementById("dialog");
 let dialogSpec = null;
 
 // wait: 창이 뜬 뒤 이 시간(밀리초)이 지나야 고를 수 있습니다.
+// list: 글이 긴 목록이면 왼쪽으로 맞추고, 방향키로 글을 넘깁니다.
 // buttons: { label, detail, disabled, keep, run }. cancel이 없으면 반드시 하나를 골라야 합니다.
 function openDialog(spec) {
   dialogSpec = spec;
   const readyAt = performance.now() + (spec.wait || 0);
+  dialog.classList.toggle("list", Boolean(spec.list));
   setText("dialog-title", spec.title);
   setText("dialog-text", spec.text);
   const box = document.getElementById("dialog-buttons");
@@ -174,12 +176,14 @@ const actions = {
     if (currentScreen !== "game") return leaveGame();
     openDialog({
       title: "나갈까요?",
-      text: "진행 중인 게임은 저장되지 않고 사라집니다.",
+      text: run.practice ? "연습을 끝내고 시작 화면으로 돌아갑니다." : "진행 중인 게임은 저장되지 않고 사라집니다.",
       buttons: [{ label: "계속하기" }, { label: "나가기", run: leaveGame }],
       cancel() {},
     });
   },
-  sound: () => toggleSound(),
+  settings: () => openSettings(),
+  achievements: () => openAchievements(),
+  practice: () => openPractice(),
   skipGuide() {
     endGuide();
     renderGame();
@@ -288,11 +292,16 @@ let tickTimer = 0;
 let popups = []; // 그림 위로 떠오르는 글자
 let rally = null; // 0시 장면 { state: arrive → count, age }
 
-function startNewGame({ text, ...starter }) {
+function startNewGame(starter) {
   if (setupPoints() > 0) return;
-  run = {
+  run = createRun(starter, setupLevels);
+  guideLeft = readStorage(GUIDE_KEY) ? [] : Object.keys(GUIDE);
+  startStage();
+}
+function createRun({ text, ...starter }, skills) {
+  const created = {
     difficulty,
-    skills: { ...setupLevels },
+    skills: { ...skills },
     stage: 0,
     people: 0,  // 모인 사람. 다음 스테이지로 이어집니다.
     funds: 0,
@@ -304,21 +313,17 @@ function startNewGame({ text, ...starter }) {
     shouts: 0,  // 함성을 지른 횟수
     rates: [],  // 스테이지마다 모인 인원 ÷ 정족수
     solved: 0,  // 막아 낸 방해
+    pairs: [],  // 이룬 짝의 이름
+    lucky: 0,   // 만난 좋은 사건
+    failed: false, // 한 번이라도 실패했는지
   };
-  run.funds = SETTINGS.startFunds + skillValue("funds");
-  guideLeft = readStorage(GUIDE_KEY) ? [] : Object.keys(GUIDE);
-  startStage();
+  created.funds = SETTINGS.startFunds + skills.funds * SKILLS.funds.value;
+  return created;
 }
 
 function startStage() {
   run.stage += 1;
-  Object.assign(run, {
-    minute: 0, morale: 100, jobs: [], voiceRest: 0, rests: {}, lastPair: "",
-    beaten: false, // 0시의 결전에서 졌는지
-    sticks: 0, // 야광봉을 나눈 횟수
-    posters: [], // 붙인 대자보마다의 효과
-    seen: [], candidates: [],
-  });
+  resetStage();
   run.funds += stageInfo().bonus;
   if (run.stage > 1) {
     // 지난 총회를 치르며 위원장이 성장합니다.
@@ -331,13 +336,67 @@ function startStage() {
   openGame();
   playStory("opening", openIntro);
 }
+function resetStage() {
+  Object.assign(run, {
+    minute: 0, morale: 100, jobs: [], voiceRest: 0, rests: {}, lastPair: "",
+    beaten: false, // 0시의 결전에서 졌는지
+    sticks: 0, // 야광봉을 나눈 횟수
+    posters: [], // 붙인 대자보마다의 효과
+    seen: [], candidates: [],
+  });
+}
 
 function retryStage() {
   const { checkpoint } = run;
-  run = { ...JSON.parse(checkpoint), checkpoint };
+  run = { ...JSON.parse(checkpoint), checkpoint, failed: true };
   refreshCandidates();
   openGame();
   openIntro(); // 다시 도전할 때는 오프닝을 건너뜁니다.
+}
+
+// ===== 0시의 결전 연습 =====
+// 스킬 없이 결전만 해 봅니다. 최고 기록과 업적에는 넣지 않습니다.
+function openPractice() {
+  const levels = Object.keys(DIFFICULTIES);
+  openDialog({
+    title: "결전 연습",
+    text: "스테이지 끝에 벌이는 결전을 미리 해 보세요.\n스킬 없이 하며, 기록에는 남지 않습니다.",
+    stacked: true,
+    buttons: [
+      ...STAGES.map(({ final, foe }, i) => ({ label: `${i + 1}. ${final.title}`, detail: `상대: ${foe}`, run: () => startPractice(i + 1) })),
+      {
+        label: `난이도 ${DIFFICULTIES[difficulty].name}`, keep: true,
+        run(button) {
+          difficulty = levels[(levels.indexOf(difficulty) + 1) % levels.length];
+          button.textContent = `난이도 ${DIFFICULTIES[difficulty].name}`;
+        },
+      },
+      { label: "시작 화면으로", run: leaveGame },
+    ],
+    cancel: leaveGame,
+  });
+}
+function startPractice(stage) {
+  run = createRun(STARTERS[0], Object.fromEntries(Object.keys(SKILLS).map((id) => [id, 0])));
+  Object.assign(run, { practice: true, stage, people: STAGES[stage - 1].quorum });
+  resetStage();
+  run.minute = SETTINGS.stageMinutes;
+  guideLeft = [];
+  openGame();
+  beginTrouble("loud", true);
+}
+function endPractice() {
+  openDialog({
+    title: run.beaten ? "아쉬운 패배..." : "연습 승리!",
+    text: run.beaten ? "조금만 더 하면 이길 수 있습니다!" : "실전에서도 이대로만 하세요!",
+    stacked: true,
+    buttons: [
+      { label: "한 번 더", run: () => startPractice(run.stage) },
+      { label: "다른 결전 고르기", keep: true, run: openPractice },
+      { label: "시작 화면으로", run: leaveGame },
+    ],
+    cancel: leaveGame,
+  });
 }
 
 function openGame() {
@@ -409,7 +468,11 @@ function stageResult() {
 function finishStage() {
   if (run.beaten || run.people < stageInfo().quorum) {
     playStory("fail", showFail);
-  } else playStory("clear", showClear);
+  } else {
+    if (run.stage < STAGES.length) earn(`stage${run.stage}`);
+    if (run.people >= stageInfo().quorum * 2) earn("double");
+    playStory("clear", showClear);
+  }
 }
 
 function showFail() {
@@ -460,6 +523,10 @@ function showEnding() {
     ],
     cancel: leaveGame,
   });
+  earn("ending");
+  if (!run.failed) earn("unbroken");
+  if (run.difficulty === "hard") earn("hard");
+  if (grade.name === "S") earn("gradeS");
 }
 
 // 휴대폰에서는 공유 창을 열고, 쓸 수 없으면 글을 복사합니다.
@@ -571,7 +638,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
-  if (!step) return;
+  if (!step || dialog.open && dialogSpec?.list) return;
   event.preventDefault();
   const area = dialog.open ? dialog : screens[currentScreen];
   const buttons = [...area.querySelectorAll("button:not(:disabled)")].filter((button) => button.offsetParent);
@@ -634,7 +701,7 @@ for (const command of COMMANDS) {
 function renderGame() {
   if (!run) return;
   const info = stageInfo();
-  setText("stage-name", `${run.stage}. ${info.goal}`);
+  setText("stage-name", run.practice ? `연습: ${info.final.title}` : `${run.stage}. ${info.goal}`);
   setText("clock", clockText());
   setText("funds", Math.floor(run.funds));
   setText("morale", Math.ceil(run.morale));
